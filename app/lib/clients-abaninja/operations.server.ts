@@ -3,19 +3,19 @@ import { makePro } from "../pros/shopify.server";
 import { ShopifyUserErrors, type ShopifyGraphqlError } from "../shopify/errors";
 import { plainShopifyRefusal } from "../shopify/plain-refusal";
 import type { Outcome } from "./batch";
-import { cardLink, toMailingAddress, toPersonCustomerInput, toProAccountInput } from "./card-inputs";
+import { cardLink, toMailingAddress, toPersonCustomerInput, toProAccountInput, toProCustomerWithoutEmail } from "./card-inputs";
 import type { AbaNinjaCard } from "./cards";
 import type { OperationContext } from "./context.server";
 import type { CardStatus } from "./match";
 import type { ShopifyClient } from "./shopify-client";
-import { addAddress, createPersonCustomer, setLinks, setPhone, tagPro } from "./shopify-write.server";
-import { missingEmailSentence } from "./view";
+import { addAddress, createCustomer, setLinks, setPhone, tagPro } from "./shopify-write.server";
 
 /**
  * Relier une fiche à un client, ou la créer dans la boutique. Une société devient client pro comme dans
  * « Clients pro » (entreprise, paiement à N jours, étiquette « pro »), sans e-mail d'invitation.
  * Le lien est posé sur l'entreprise dès sa création, et une entreprise qui le porte déjà est reprise :
- * un nouvel essai ne crée pas de seconde entreprise.
+ * un nouvel essai ne crée pas de seconde entreprise. Une fiche sans e-mail utilisable devient un client sans e-mail
+ * (Shopify refuse un contact d'entreprise sans e-mail) ; le lien fait partie de sa création.
  */
 
 const NOTHING_TWICE = "Réessayez dans un instant\u202F: rien ne sera créé deux fois.";
@@ -74,16 +74,21 @@ async function proCompany(context: OperationContext, card: AbaNinjaCard, email: 
   return { made, termsNote };
 }
 
-/** Société déjà reliée mais compte pro inachevé (étiquette ou rôle) : on refait la fin, sans rien créer. */
+/**
+ * Société déjà reliée mais compte pro inachevé : étiquette ou rôle manquant, ou entreprise jamais créée faute d'e-mail
+ * (créée maintenant que le client en a un). Rien n'est créé en double.
+ */
 export async function finishPro(context: OperationContext, card: AbaNinjaCard, client: ShopifyClient): Promise<Outcome> {
   const done = `C’est terminé\u202F: ${card.name} est client pro.`;
-  const companyId = client.linkedCompanyId ?? client.companyIds[0] ?? null;
-  if (companyId === null || client.email === null) {
+  if (client.email === null) {
     const tagged = await tagPro(context.admin, client.customerId);
     return tagged.ok ? { ok: true, message: done } : refused("étiquette pro", tagged.error, card);
   }
-  const { made } = await proCompany(context, card, client.email, card.phone, { existingCompanyId: companyId });
-  return made.ok ? { ok: true, message: done } : { ok: false, message: made.error.message };
+  const companyId = client.linkedCompanyId ?? client.companyIds[0] ?? companyCarrying(context, card);
+  const { made, termsNote } = await proCompany(context, card, client.email, card.phone, { existingCompanyId: companyId });
+  if (!made.ok) return { ok: false, message: made.error.message };
+  if (companyId !== null) return { ok: true, message: done };
+  return { ok: true, message: `${done} Son entreprise est créée dans Shopify.${termsNote}` };
 }
 
 export async function linkCard(context: OperationContext, card: AbaNinjaCard, client: ShopifyClient): Promise<Outcome> {
@@ -123,16 +128,33 @@ async function createCompany(context: OperationContext, card: AbaNinjaCard, emai
   return { ok: true, message: `${card.name} est créé dans la boutique, en client pro. ${after}${termsNote}` };
 }
 
+/** Adresse d'AbaNinja donnée au nouveau client ; un refus n'annule pas sa création (la phrase le dit). */
+async function addCardAddress(context: OperationContext, card: AbaNinjaCard, customerId: string): Promise<string> {
+  const address = toMailingAddress(card);
+  if (address === null) return "";
+  const added = await addAddress(context.admin, customerId, address);
+  if (added.ok) return "";
+  logError("Clients AbaNinja : adresse non ajoutée", added.error, { fiche: card.uuid });
+  return " Son adresse n’a pas pu être ajoutée\u202F: ajoutez-la dans sa fiche.";
+}
+
+/** Fiche sans e-mail utilisable : un client sans e-mail, marqué « pro » pour une société. Aucun e-mail ne peut lui partir. */
+async function createWithoutEmail(context: OperationContext, card: AbaNinjaCard, phone: string | null): Promise<Outcome> {
+  const company = card.kind === "company";
+  const input = company ? toProCustomerWithoutEmail(card, phone) : toPersonCustomerInput(card, null, phone);
+  const created = await createCustomer(context.admin, input);
+  if (!created.ok) return refused("création du client sans e-mail", created.error, card);
+  const addressNote = await addCardAddress(context, card, created.value);
+  const as = company ? "en client pro, sans e-mail" : "sans e-mail";
+  return { ok: true, message: `${card.name} est créé dans la boutique, ${as}. Ajoutez son e-mail dans Shopify pour qu’il puisse se connecter.${addressNote}` };
+}
+
 export async function createCard(context: OperationContext, status: AbsentStatus): Promise<Outcome> {
   const { card, email, phone } = status;
-  if (email === null) return { ok: false, message: missingEmailSentence(status) };
+  if (email === null) return createWithoutEmail(context, card, phone);
   const after = `Il pourra se connecter à la boutique avec ${email}. Aucun e-mail ne lui a été envoyé.`;
   if (card.kind === "company") return createCompany(context, card, email, phone, after);
-  const created = await createPersonCustomer(context.admin, toPersonCustomerInput(card, email, phone));
+  const created = await createCustomer(context.admin, toPersonCustomerInput(card, email, phone));
   if (!created.ok) return refused("création du client", created.error, card);
-  const address = toMailingAddress(card);
-  const added = address === null ? null : await addAddress(context.admin, created.value, address);
-  if (added !== null && !added.ok) logError("Clients AbaNinja : adresse non ajoutée", added.error, { fiche: card.uuid });
-  const addressNote = added !== null && !added.ok ? " Son adresse n’a pas pu être ajoutée\u202F: ajoutez-la dans sa fiche." : "";
-  return { ok: true, message: `${card.name} est créé dans la boutique. ${after}${addressNote}` };
+  return { ok: true, message: `${card.name} est créé dans la boutique. ${after}${await addCardAddress(context, card, created.value)}` };
 }

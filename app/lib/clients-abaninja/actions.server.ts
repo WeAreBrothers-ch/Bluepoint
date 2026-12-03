@@ -1,9 +1,9 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { logError, logInfo } from "../core/logger.server";
-import { batchMessage, runBatch, type Outcome } from "./batch";
+import { batchMessage, batchProgress, runBatch, type BatchProgress, type Outcome } from "./batch";
 import { loadComparison, type Comparison } from "./comparison.server";
 import { parseAbaNinjaClientsForm, type ClientsAbaNinjaIntent } from "./form";
-import { findStatus, type CardStatus } from "./match";
+import { findStatus, type AutoReason, type CardStatus } from "./match";
 import { operationContext, type OperationContext } from "./context.server";
 import { createCard, finishPro, linkCard } from "./operations.server";
 import { addRefusal, setIgnored } from "./shopify-write.server";
@@ -18,10 +18,22 @@ export interface ClientsAbaNinjaResult {
   readonly intent: string | null;
   readonly fiche: string | null;
   readonly message: string;
+  /** Lots seulement : où en est le lot, pour que la page envoie la suite. */
+  readonly batch: BatchProgress | null;
 }
 
 const RETRY = "Ça n’a pas marché. Rechargez la page, puis réessayez.";
 const STALE = "La situation a changé depuis l’affichage de la page. Rechargez-la, puis réessayez.";
+
+const KEPT_ASIDE: Readonly<Record<AutoReason, string>> = {
+  prives: "regroupe les ventes aux particuliers",
+  essai: "est un client d’essai de l’app",
+  archivee: "est archivé dans AbaNinja",
+};
+
+interface BatchOutcome extends Outcome {
+  readonly batch: BatchProgress;
+}
 
 type BatchIntent = Extract<ClientsAbaNinjaIntent, { intent: "relier_tous" | "creer_tous" }>;
 type SingleIntent = Exclude<ClientsAbaNinjaIntent, BatchIntent>;
@@ -45,9 +57,8 @@ async function onCard(context: OperationContext, comparison: Comparison, request
     if (unfinished) return finishPro(context, card, status.client);
     return { ok: true, message: `C’était déjà fait\u202F: ${card.name} est relié à ${status.client.displayName}.` };
   }
-  if (status.kind === "ignore" && status.auto) {
-    const why = card.archived ? "est archivé dans AbaNinja" : "regroupe les ventes aux particuliers";
-    return { ok: false, message: `${card.name} ${why}\u202F: cette fiche reste de côté.` };
+  if (status.kind === "ignore" && status.autoReason !== null) {
+    return { ok: false, message: `${card.name} ${KEPT_ASIDE[status.autoReason]}\u202F: cette fiche reste de côté.` };
   }
   const { side } = comparison;
   switch (request.intent) {
@@ -72,19 +83,17 @@ async function onCard(context: OperationContext, comparison: Comparison, request
   }
 }
 
-async function onAll(context: OperationContext, comparison: Comparison, intent: BatchIntent["intent"]): Promise<Outcome> {
-  if (intent === "relier_tous") {
+async function onAll(context: OperationContext, comparison: Comparison, request: BatchIntent): Promise<BatchOutcome> {
+  const { doneBefore } = request;
+  if (request.intent === "relier_tous") {
     const items = comparison.statuses.filter((status): status is Extract<CardStatus, { kind: "meme_email" }> => status.kind === "meme_email");
     const report = await runBatch(items, (item) => item.card.name, (item) => linkCard(context, item.card, item.candidate.client));
-    return { ok: report.failures.length === 0, message: batchMessage(report, "reliée") };
+    return { ok: report.failures.length === 0, message: batchMessage(report, "reliée", doneBefore), batch: batchProgress(report, doneBefore) };
   }
-  // Le lot ne crée que les sociétés (clients pro) : une personne est un particulier, créé une par une s'il le faut.
-  const items = comparison.statuses.filter(
-    (status): status is Extract<CardStatus, { kind: "absent" }> =>
-      status.kind === "absent" && status.email !== null && status.card.kind === "company",
-  );
+  // Toutes les fiches absentes : sociétés en clients pro, personnes en particuliers, avec ou sans e-mail.
+  const items = comparison.statuses.filter((status): status is Extract<CardStatus, { kind: "absent" }> => status.kind === "absent");
   const report = await runBatch(items, (item) => item.card.name, (item) => createCard(context, item));
-  return { ok: report.failures.length === 0, message: batchMessage(report, "créée") };
+  return { ok: report.failures.length === 0, message: batchMessage(report, "créée", doneBefore), batch: batchProgress(report, doneBefore) };
 }
 
 export async function handleAbaNinjaClientsAction(
@@ -93,20 +102,21 @@ export async function handleAbaNinjaClientsAction(
   form: { get(name: string): FormDataEntryValue | null },
 ): Promise<ClientsAbaNinjaResult> {
   const request = parseAbaNinjaClientsForm(form);
-  if (request === null) return { ok: false, intent: null, fiche: null, message: RETRY };
+  if (request === null) return { ok: false, intent: null, fiche: null, message: RETRY, batch: null };
   const fiche = "fiche" in request ? request.fiche : null;
   try {
     const comparison = await loadComparison(admin);
-    if (!comparison.ok) return { ok: false, intent: request.intent, fiche, message: comparison.error.message };
+    if (!comparison.ok) return { ok: false, intent: request.intent, fiche, message: comparison.error.message, batch: null };
     const context: OperationContext = operationContext(admin, shop, comparison.value.side);
-    const outcome = isBatch(request)
-      ? await onAll(context, comparison.value, request.intent)
+    const outcome: Outcome & { readonly batch?: BatchProgress } = isBatch(request)
+      ? await onAll(context, comparison.value, request)
       : await onCard(context, comparison.value, request);
-    logInfo("Clients AbaNinja : bouton", { intent: request.intent, ok: outcome.ok });
-    return { ok: outcome.ok, intent: request.intent, fiche, message: outcome.message };
+    const batch = outcome.batch ?? null;
+    logInfo("Clients AbaNinja : bouton", { intent: request.intent, ok: outcome.ok, faites: batch?.done ?? null, restantes: batch?.remaining ?? null });
+    return { ok: outcome.ok, intent: request.intent, fiche, message: outcome.message, batch };
   } catch (error) {
     if (error instanceof Response) throw error;
     logError("Clients AbaNinja : bouton impossible", error, { intent: request.intent });
-    return { ok: false, intent: request.intent, fiche, message: RETRY };
+    return { ok: false, intent: request.intent, fiche, message: RETRY, batch: null };
   }
 }

@@ -18,7 +18,7 @@ export function LinkedLine({ row }: { readonly row: LinkedRow }) {
         {row.toFinish ? (
           <s-banner tone="warning" heading="Compte pro pas terminé">
             <s-stack direction="block" gap="small-200">
-              <s-text>Il lui manque l’étiquette pro ou son rôle dans l’entreprise. Rien ne sera créé en double.</s-text>
+              <s-text>Il lui manque l’étiquette pro, son rôle dans l’entreprise, ou l’entreprise elle-même (créée dès qu’il a un e-mail). Rien ne sera créé en double.</s-text>
               <s-stack direction="inline">
                 <FinishButton fiche={row.card.uuid} client={row.client.customerId} />
               </s-stack>
@@ -33,6 +33,7 @@ export function LinkedLine({ row }: { readonly row: LinkedRow }) {
 
 const AUTO_REASON_TEXT: Readonly<Record<AutoReason, string>> = {
   prives: "Fiche des ventes aux particuliers\u202F: jamais reprise",
+  essai: "Client d’essai créé par l’app\u202F: jamais repris",
   archivee: "Archivée dans AbaNinja\u202F: pas reprise. Désarchivez-la dans AbaNinja pour la reprendre.",
 };
 

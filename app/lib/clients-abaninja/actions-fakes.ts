@@ -83,9 +83,10 @@ export const writeModule = {
   addAddress: record("addAddress"),
   setPhone: record("setPhone"),
   tagPro: record("tagPro"),
-  createPersonCustomer: vi.fn(async (_admin: unknown, input: { email: string }) => {
-    if (input.email === fake.failCreateFor) return failure(new ShopifyUserErrors([{ field: null, message: "Email has already been taken" }]));
-    fake.writes.push({ name: "createPersonCustomer", args: [input] });
+  createCustomer: vi.fn(async (_admin: unknown, input: { email?: string; lastName?: string }) => {
+    const key = input.email ?? input.lastName;
+    if (key !== undefined && key === fake.failCreateFor) return failure(new ShopifyUserErrors([{ field: null, message: "Email has already been taken" }]));
+    fake.writes.push({ name: "createCustomer", args: [input] });
     return success("gid://shopify/Customer/77");
   }),
 };

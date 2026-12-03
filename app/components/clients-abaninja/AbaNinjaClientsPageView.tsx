@@ -16,7 +16,9 @@ import { useClientsAction, useResultToast } from "./useClientsAction";
  */
 
 const INTRO =
-  "Les clients d’AbaNinja sont comparés à ceux de la boutique, par e-mail, par nom et par téléphone. Une fiche reliée ou créée ici retrouve son compte en se connectant à la boutique avec son e-mail. Rien n’est changé dans AbaNinja et aucun e-mail n’est envoyé aux clients.";
+  "Les clients d’AbaNinja sont comparés à ceux de la boutique, par e-mail, par nom et par téléphone. Une fiche reliée ou créée ici retrouve son compte en se connectant à la boutique avec son e-mail. Une fiche sans e-mail est créée quand même\u202F: elle pourra se connecter quand son e-mail sera ajouté dans Shopify. Rien n’est changé dans AbaNinja et aucun e-mail n’est envoyé aux clients.";
+
+const CHAINED = "La page continue toute seule jusqu’à la dernière fiche\u202F: laissez-la ouverte.";
 
 function Notices({ view, canCreate }: { readonly view: ComparisonView; readonly canCreate: boolean }) {
   return (
@@ -41,7 +43,7 @@ function Notices({ view, canCreate }: { readonly view: ComparisonView; readonly 
 }
 
 function Groups({ view }: { readonly view: ComparisonView }) {
-  const { groups, counts, creatable } = view;
+  const { groups, counts } = view;
   return (
     <>
       <GroupList
@@ -55,7 +57,7 @@ function Groups({ view }: { readonly view: ComparisonView }) {
               intent="relier_tous"
               label={`Relier les ${counts.meme_email} fiches`}
               question={`Relier les ${counts.meme_email} fiches à leur client\u202F?`}
-              detail={"Chaque fiche est reliée au client qui a le même e-mail. Les sociétés deviennent clients pro. Aucun e-mail n’est envoyé. Les fiches sont traitées par 15\u202F: touchez à nouveau le bouton pour la suite."}
+              detail={`Chaque fiche est reliée au client qui a le même e-mail. Les sociétés deviennent clients pro. Aucun e-mail n’est envoyé. ${CHAINED}`}
             />
           ) : undefined
         }
@@ -78,16 +80,16 @@ function Groups({ view }: { readonly view: ComparisonView }) {
       />
       <GroupList
         title="Pas encore dans la boutique"
-        hint={"Créez les clients\u202F; mettez de côté les fournisseurs et les fiches qui ne sont pas des clients."}
+        hint={"Créez les clients, avec ou sans e-mail\u202F; mettez de côté les fournisseurs et les fiches qui ne sont pas des clients."}
         items={groups.absent}
         keyOf={(row) => row.card.uuid}
         batch={
-          creatable > 1 ? (
+          counts.absent > 1 ? (
             <BatchButton
               intent="creer_tous"
-              label={`Créer les ${creatable} sociétés qui ont un e-mail`}
-              question={`Créer ${creatable} clients pro dans la boutique\u202F?`}
-              detail={"Vérifiez d’abord qu’il n’y a pas de fournisseur dans la liste. Chaque société devient client pro, avec paiement sur facture. Les personnes (particuliers) ne sont pas créées par ce bouton. Aucun e-mail n’est envoyé. Les fiches sont traitées par 15\u202F: touchez à nouveau le bouton pour la suite."}
+              label={`Créer les ${counts.absent} fiches`}
+              question={`Créer ${counts.absent} clients dans la boutique\u202F?`}
+              detail={`Vérifiez d’abord qu’il n’y a pas de fournisseur dans la liste. Les sociétés deviennent clients pro, avec paiement sur facture\u202F; les personnes, clients particuliers. Une fiche sans e-mail est créée quand même. Aucun e-mail n’est envoyé. ${CHAINED}`}
             />
           ) : undefined
         }

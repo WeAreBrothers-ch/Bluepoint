@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { compareCards } from "./match";
-import { moreCardsLabel, pageLevelResult } from "./page-text";
+import { continuesBatch, moreCardsLabel, pageLevelResult } from "./page-text";
 import { card, client, side, UUID_PARC } from "./test-builders";
 import { toComparisonView } from "./view";
 
 const absentView = toComparisonView(compareCards([card()], side([])), side([]), { cards: [card()], skipped: 0, truncated: false });
 
 function result(intent: string | null, fiche: string | null) {
-  return { ok: false, intent, fiche, message: "Refusé" };
+  return { ok: false, intent, fiche, message: "Refusé", batch: null };
 }
 
 describe("pageLevelResult", () => {
@@ -36,6 +36,16 @@ describe("pageLevelResult", () => {
     const parc = card({ uuid: UUID_PARC });
     const ignoredView = toComparisonView(compareCards([parc], ignored), ignored, { cards: [parc], skipped: 0, truncated: false });
     expect(pageLevelResult(result("ignorer", UUID_PARC), ignoredView)).toBeUndefined();
+  });
+});
+
+describe("continuesBatch", () => {
+  it("reconnaît un paquet qui en appelle un autre, et rien d'autre", () => {
+    expect(continuesBatch({ batch: { done: 15, remaining: 40, continues: true } })).toBe(true);
+    expect(continuesBatch({ batch: { done: 15, remaining: 0, continues: false } })).toBe(false);
+    expect(continuesBatch(result("creer", null))).toBe(false);
+    expect(continuesBatch(undefined)).toBe(false);
+    expect(continuesBatch("texte")).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AbaNinjaRecord } from "./abaninja-schema";
-import { isPrivateCustomersCard, toCard, unreadableReason } from "./cards";
+import { isPrivateCustomersCard, isTestCard, toCard, unreadableReason } from "./cards";
 
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -102,6 +102,24 @@ describe("isPrivateCustomersCard", () => {
     expect(withCountry("fr")?.countryCode).toBe("FR");
     expect(withCountry(null)?.countryCode).toBe("CH");
     expect(withCountry("Suisse")).toBeNull();
+  });
+});
+
+describe("isTestCard", () => {
+  const named = (name: string) => toCard(record({ name }), "company");
+
+  it("reconnaît les clients d'essai que l'app crée dans AbaNinja", () => {
+    for (const name of ["Client essai BluePoint (à supprimer)", "Client pro fictif · essai BluePoint", "Trattoria · essai BluePoint 20261119-110530 (à supprimer)"]) {
+      const card = named(name);
+      expect(card !== null && isTestCard(card)).toBe(true);
+    }
+  });
+
+  it("laisse les vrais clients, même ceux dont le nom contient « essai » ou « BluePoint »", () => {
+    for (const name of ["Blue Point Distribution Sàrl", "Restaurant de l’Essai", "Vins à l’essai, BluePointe"]) {
+      const card = named(name);
+      expect(card !== null && isTestCard(card)).toBe(false);
+    }
   });
 });
 

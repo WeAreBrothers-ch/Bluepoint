@@ -2,7 +2,7 @@ import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { failure, success, type Result } from "../core/result";
 import { ShopifyRequestError, type ShopifyGraphqlError, type ShopifyUserError } from "../shopify/errors";
 import { runAdminMutation } from "../shopify/graphql.server";
-import type { MailingAddress, PersonCustomerInput } from "./card-inputs";
+import type { CustomerCreateInput, MailingAddress } from "./card-inputs";
 import { ABANINJA_NAMESPACE, IGNORED_KEY, LINK_KEY, REFUSED_KEY, serializeLink, serializeUuidList, type AbaNinjaLink } from "./link";
 import type { ShopifyClient } from "./shopify-client";
 
@@ -75,8 +75,8 @@ export function setIgnored(admin: AdminApiContext, shopId: string, uuids: readon
   return setMetafields(admin, [json(shopId, IGNORED_KEY, serializeUuidList(uuids))]);
 }
 
-/** Crée un particulier (lien compris) et renvoie son identifiant. */
-export async function createPersonCustomer(admin: AdminApiContext, input: PersonCustomerInput): Promise<Result<string, ShopifyGraphqlError>> {
+/** Crée un client (lien compris) et renvoie son identifiant. Shopify n'envoie aucun e-mail à cette création. */
+export async function createCustomer(admin: AdminApiContext, input: CustomerCreateInput): Promise<Result<string, ShopifyGraphqlError>> {
   const result = await runAdminMutation(
     admin,
     CUSTOMER_CREATE,

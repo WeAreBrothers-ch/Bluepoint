@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardLink, toMailingAddress, toPersonCustomerInput, toProAccountInput } from "./card-inputs";
+import { cardLink, toMailingAddress, toPersonCustomerInput, toProAccountInput, toProCustomerWithoutEmail } from "./card-inputs";
 import { card, UUID_FAVRE, UUID_LAC } from "./test-builders";
 
 describe("cardLink", () => {
@@ -59,6 +59,39 @@ describe("toPersonCustomerInput", () => {
     expect(input).not.toHaveProperty("locale");
     expect(input.note).toBe("Repris d’AbaNinja.");
   });
+
+  it("crée un particulier sans e-mail", () => {
+    const input = toPersonCustomerInput(favre, null, null);
+    expect(input).not.toHaveProperty("email");
+    expect(input).toMatchObject({ firstName: "Luc", lastName: "Favre" });
+  });
+});
+
+describe("toProCustomerWithoutEmail", () => {
+  it("crée un client pro au nom de la société, avec le contact et la TVA dans la note", () => {
+    const input = toProCustomerWithoutEmail(card({ vatNumber: "CHE-116.281.710 TVA" }), "+41211234567");
+    expect(input).toEqual({
+      lastName: "Restaurant du Lac Sàrl",
+      phone: "+41211234567",
+      locale: "fr",
+      tags: ["pro"],
+      note: [
+        "Repris d’AbaNinja (fiche n° A0153).",
+        "Contact\u202F: Marie Rochat.",
+        "TVA\u202F: CHE-116.281.710 TVA.",
+        "Pas d’e-mail\u202F: ajoutez-le ici, puis touchez « Terminer le compte pro » dans l’app (Clients AbaNinja) pour créer son entreprise.",
+      ].join("\n"),
+      metafields: [{ namespace: "$app", key: "abaninja", type: "json", value: JSON.stringify({ uuid: UUID_LAC, kind: "company", number: "A0153" }) }],
+    });
+  });
+
+  it("n'écrit ni contact ni TVA absents, ni téléphone qui n'est pas le sien", () => {
+    const input = toProCustomerWithoutEmail(card({ firstName: null, lastName: null, vatNumber: null }), null);
+    expect(input).not.toHaveProperty("phone");
+    expect(input).not.toHaveProperty("email");
+    expect(input.note).not.toContain("Contact");
+    expect(input.note).not.toContain("TVA");
+  });
 });
 
 describe("toMailingAddress", () => {
@@ -72,6 +105,7 @@ describe("toMailingAddress", () => {
       company: "Restaurant du Lac Sàrl",
       firstName: "Marie",
       lastName: "Rochat",
+      phone: "+41211234567",
     });
   });
 

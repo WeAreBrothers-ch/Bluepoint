@@ -73,7 +73,11 @@ describe("toShopifyClient", () => {
     expect(toShopifyClient(node({ tags: [], companyContactProfiles: [profile(1)] })).proReady).toBe(false);
     expect(toShopifyClient(node({ tags: ["pro"], companyContactProfiles: [profile(0)] })).proReady).toBe(false);
     expect(toShopifyClient(node({ tags: ["pro"], companyContactProfiles: [profile(1)] })).proReady).toBe(true);
-    expect(toShopifyClient(node({ tags: ["pro"] })).proReady).toBe(true);
+    expect(toShopifyClient(node({ tags: ["pro"], defaultEmailAddress: null })).proReady).toBe(true);
+  });
+
+  it("voit un client pro créé sans e-mail qui en a reçu un depuis : son entreprise reste à créer", () => {
+    expect(toShopifyClient(node({ tags: ["pro"] })).proReady).toBe(false);
   });
 
   it("supporte un client sans adresse, sans e-mail ni téléphone", () => {

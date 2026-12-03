@@ -77,11 +77,37 @@ describe("créer", () => {
     expect(fake.writes).toEqual([]);
   });
 
-  it("refuse de créer une fiche sans e-mail", async () => {
+  it("crée une société sans e-mail en client pro, sans entreprise, avec son adresse", async () => {
     fake.cards = [card({ emails: [] })];
     const result = await act({ intent: "creer", fiche: UUID_LAC });
+    expect(result).toMatchObject({ ok: true, batch: null });
+    expect(result.message).toContain("en client pro, sans e-mail");
+    expect(names()).toEqual(["createCustomer", "addAddress"]);
+    expect(fake.writes[0]?.args[0]).toMatchObject({ lastName: "Restaurant du Lac Sàrl", tags: ["pro"], phone: "+41211234567" });
+    expect(fake.writes[0]?.args[0]).not.toHaveProperty("email");
+    expect(fake.writes[1]?.args[0]).toBe("gid://shopify/Customer/77");
+  });
+
+  it("crée une personne sans e-mail en particulier", async () => {
+    fake.cards = [card({ uuid: UUID_FAVRE, kind: "person", name: "Luc Favre", firstName: "Luc", lastName: "Favre", emails: [], address: null })];
+    const result = await act({ intent: "creer", fiche: UUID_FAVRE });
+    expect(result.ok).toBe(true);
+    expect(names()).toEqual(["createCustomer"]);
+    expect(fake.writes[0]?.args[0]).not.toHaveProperty("tags");
+  });
+
+  it("ne donne pas à un client un téléphone qu'une autre fiche porte aussi (Shopify le veut unique)", async () => {
+    fake.cards = [card({ emails: [] }), card({ uuid: UUID_PARC, name: "Hôtel du Parc", emails: [] })];
+    await act({ intent: "creer", fiche: UUID_LAC });
+    expect(fake.writes[0]?.args[0]).not.toHaveProperty("phone");
+    expect(fake.writes[1]?.args[1]).toMatchObject({ phone: "+41211234567" });
+  });
+
+  it("ne crée jamais un client d'essai de l'app", async () => {
+    fake.cards = [card({ name: "Client essai BluePoint (à supprimer)", emails: ["essai@example.com"] })];
+    const result = await act({ intent: "creer", fiche: UUID_LAC });
     expect(result.ok).toBe(false);
-    expect(result.message).toContain("pas d’e-mail");
+    expect(result.message).toContain("client d’essai");
     expect(fake.writes).toEqual([]);
   });
 });
@@ -106,12 +132,26 @@ describe("lots", () => {
     expect(result.message).toContain("1 n’a pas marché");
   });
 
-  it("ne crée que les sociétés, en clients pro : les personnes restent à créer une par une", async () => {
-    fake.cards = [card(), card({ uuid: UUID_FAVRE, kind: "person", name: "Luc Favre", emails: ["luc@favre.ch"], phone: null })];
+  it("crée toutes les fiches : sociétés, personnes, avec ou sans e-mail", async () => {
+    fake.cards = [
+      card(),
+      card({ uuid: UUID_PARC, name: "Hôtel du Parc", emails: [], phone: null }),
+      card({ uuid: UUID_FAVRE, kind: "person", name: "Luc Favre", emails: ["luc@favre.ch"], phone: null }),
+    ];
     const result = await act({ intent: "creer_tous" });
-    expect(result.message).toContain("1 fiche créée");
-    expect(names()).not.toContain("createPersonCustomer");
+    expect(result.message).toBe("3 fiches créées.");
+    expect(result.batch).toEqual({ done: 3, remaining: 0, continues: false });
     expect(fake.writes.filter((write) => write.name === "makePro")).toHaveLength(1);
+    expect(fake.writes.filter((write) => write.name === "createCustomer")).toHaveLength(2);
+  });
+
+  it("traite 15 fiches par envoi, compte les envois précédents et demande la suite", async () => {
+    fake.cards = Array.from({ length: 20 }, (_, index) =>
+      card({ uuid: `${String(index).padStart(8, "0")}-0000-4000-8000-000000000000`, name: `Société ${index}`, emails: [], phone: null, address: null }),
+    );
+    const result = await act({ intent: "creer_tous", deja: "30" });
+    expect(result.batch).toEqual({ done: 45, remaining: 5, continues: true });
+    expect(result.message).toContain("45 fiches créées");
   });
 });
 

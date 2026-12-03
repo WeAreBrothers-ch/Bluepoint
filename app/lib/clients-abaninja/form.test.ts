@@ -20,7 +20,14 @@ describe("parseAbaNinjaClientsForm", () => {
   it("lit les actions sur une fiche seule et les lots", () => {
     expect(parseAbaNinjaClientsForm(form({ intent: "creer", fiche: UUID }))).toEqual({ intent: "creer", fiche: UUID });
     expect(parseAbaNinjaClientsForm(form({ intent: "remettre", fiche: UUID }))).toEqual({ intent: "remettre", fiche: UUID });
-    expect(parseAbaNinjaClientsForm(form({ intent: "creer_tous" }))).toEqual({ intent: "creer_tous" });
+    expect(parseAbaNinjaClientsForm(form({ intent: "creer_tous" }))).toEqual({ intent: "creer_tous", doneBefore: 0 });
+  });
+
+  it("lit ce qu'un lot enchaîné a déjà fait, et ignore une valeur douteuse", () => {
+    expect(parseAbaNinjaClientsForm(form({ intent: "creer_tous", deja: "45" }))).toEqual({ intent: "creer_tous", doneBefore: 45 });
+    expect(parseAbaNinjaClientsForm(form({ intent: "relier_tous", deja: "-3" }))).toEqual({ intent: "relier_tous", doneBefore: 0 });
+    expect(parseAbaNinjaClientsForm(form({ intent: "creer_tous", deja: "99999" }))).toEqual({ intent: "creer_tous", doneBefore: 10_000 });
+    expect(parseAbaNinjaClientsForm(form({ intent: "creer_tous", deja: "1e9" }))).toEqual({ intent: "creer_tous", doneBefore: 0 });
   });
 
   it("refuse une fiche, un client ou une intention invalides", () => {

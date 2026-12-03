@@ -17,7 +17,10 @@ export interface ShopifyClient {
   readonly town: string | null;
   readonly hasAddress: boolean;
   readonly isPro: boolean;
-  /** Étiquette « pro » posée et un rôle sur chaque entreprise : le compte pro est complet. */
+  /**
+   * Étiquette « pro » posée, un rôle sur chaque entreprise, et une entreprise dès qu'il a un e-mail (un client pro créé
+   * sans e-mail n'en a pas) : le compte pro est complet.
+   */
   readonly proReady: boolean;
   /** Entreprises Shopify (B2B) dont il est contact. */
   readonly companyIds: readonly string[];
@@ -75,16 +78,18 @@ export function toShopifyClient(node: CustomerMatchNode): ShopifyClient {
   const address = node.defaultAddress;
   const town = filled([address?.zip, address?.city]).join(" ");
   const tags = node.tags.map((tag) => tag.toLowerCase());
+  const email = normalizeEmail(node.defaultEmailAddress?.emailAddress);
+  const roles = profiles.every((profile) => profile.roleAssignments.nodes.length > 0);
   return {
     customerId: node.id,
     displayName: node.displayName,
     names: filled([node.displayName, fullName, reversed, address?.company, ...companies.map((company) => company.name)]),
-    email: normalizeEmail(node.defaultEmailAddress?.emailAddress),
+    email,
     phone: normalizePhoneE164(node.defaultPhoneNumber?.phoneNumber),
     town: town === "" ? null : town,
     hasAddress: address !== null,
     isPro: companies.length > 0 || tags.some((tag) => PRO_CUSTOMER_TAGS.includes(tag)),
-    proReady: hasProTag(node.tags) && profiles.every((profile) => profile.roleAssignments.nodes.length > 0),
+    proReady: hasProTag(node.tags) && roles && (profiles.length > 0 || email === null),
     companyIds: companies.map((company) => company.id),
     linkedCompanyId: linkedCompany?.id ?? null,
     link: parseLink(node.lien?.value),

@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useFetcher } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import type { ClientsAbaNinjaResult } from "../../lib/clients-abaninja/actions.server";
+import { continuesBatch } from "../../lib/clients-abaninja/page-text";
 
 /**
  * Un seul envoi à la fois pour toute la page : pendant qu'un bouton travaille, les autres attendent
@@ -29,24 +30,27 @@ export function useClientsAction(): ClientsAction {
   const fetcher = useFetcher<ClientsAbaNinjaResult>({ key: ACTION_KEY });
   const busy = fetcher.state !== "idle";
   const form = busy ? fetcher.formData : undefined;
+  const send = fetcher.submit;
+  // Stable d'un rendu à l'autre : le lot enchaîné s'en sert dans un effet.
+  const submit = useCallback((values: Readonly<Record<string, string>>) => void send({ ...values }, { method: "post" }), [send]);
   return {
     busy,
     pendingIntent: field(form, "intent"),
     pendingFiche: field(form, "fiche"),
     pendingClient: field(form, "client"),
     result: busy ? undefined : fetcher.data,
-    submit: (values) => void fetcher.submit({ ...values }, { method: "post" }),
+    submit,
   };
 }
 
 /**
  * Le résultat s'annonce aussi en bas de l'écran, où qu'on soit dans la page : une réussite (la fiche quitte sa place
- * pour son nouveau groupe) ou la fin d'un lot, même en partie refusé.
+ * pour son nouveau groupe) ou la fin d'un lot, même en partie refusé. Un paquet suivi d'un autre ne s'annonce pas.
  */
 export function useResultToast(result: ClientsAbaNinjaResult | undefined): void {
   const shopify = useAppBridge();
   useEffect(() => {
-    if (result === undefined) return;
+    if (result === undefined || continuesBatch(result)) return;
     const batch = result.intent === "relier_tous" || result.intent === "creer_tous";
     if (result.ok || batch) shopify.toast.show(result.message, { duration: 8000, isError: !result.ok });
   }, [result, shopify]);

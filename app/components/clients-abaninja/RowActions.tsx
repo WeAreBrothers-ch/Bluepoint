@@ -69,13 +69,11 @@ export function AbsentActions({ row }: { readonly row: AbsentRow }) {
   const fiche = row.card.uuid;
   return (
     <s-stack direction="block" gap="small-200">
-      {row.canCreate ? <s-text color="subdued">{row.note}</s-text> : <s-banner tone="warning" heading={row.note} />}
+      <s-text color="subdued">{row.note}</s-text>
       <s-grid gridTemplateColumns="minmax(0, 1fr)" gap="small-200">
-        {row.canCreate ? (
-          <s-button {...FILL} variant="primary" icon="plus" onClick={() => action.submit({ intent: "creer", fiche })} {...spinning(action, "creer", fiche)}>
-            Créer dans la boutique
-          </s-button>
-        ) : null}
+        <s-button {...FILL} variant="primary" icon="plus" onClick={() => action.submit({ intent: "creer", fiche })} {...spinning(action, "creer", fiche)}>
+          Créer dans la boutique
+        </s-button>
         <s-button {...FILL} onClick={() => action.submit({ intent: "ignorer", fiche })} {...spinning(action, "ignorer", fiche)}>
           Mettre de côté (pas un client)
         </s-button>

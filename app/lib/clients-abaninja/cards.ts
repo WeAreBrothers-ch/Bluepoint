@@ -35,6 +35,7 @@ export interface AbaNinjaCard {
 
 const PRIVATE_CUSTOMERS_NUMBER = "1062";
 const PRIVATE_CUSTOMERS_NAME = "clients prives";
+const TEST_CARD_MARK = " essai bluepoint ";
 const PHONE_TYPES: ReadonlySet<string> = new Set(["phone", "mobile"]);
 
 function clean(value: string | null | undefined): string | null {
@@ -170,4 +171,9 @@ export function unreadableReason(raw: unknown): string {
 /** La fiche « Clients privés » (n° 1062) regroupe tous les particuliers : elle n'est pas un client à reprendre. */
 export function isPrivateCustomersCard(card: AbaNinjaCard): boolean {
   return card.number === PRIVATE_CUSTOMERS_NUMBER || normalizeName(card.name) === PRIVATE_CUSTOMERS_NAME;
+}
+
+/** Client d'essai que l'app crée elle-même dans AbaNinja (« … essai BluePoint … ») : jamais repris dans la boutique. */
+export function isTestCard(card: AbaNinjaCard): boolean {
+  return ` ${normalizeName(card.name)} `.includes(TEST_CARD_MARK);
 }

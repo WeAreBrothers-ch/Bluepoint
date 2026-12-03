@@ -20,11 +20,15 @@ describe("compareCards : fiches déjà reliées ou ignorées", () => {
   });
 
   it("ignore d'office la fiche « Clients privés »", () => {
-    expect(statusOf([card({ name: "Clients privés", number: "1062" })], side([]))).toMatchObject({ kind: "ignore", auto: true });
+    expect(statusOf([card({ name: "Clients privés", number: "1062" })], side([]))).toMatchObject({ kind: "ignore", autoReason: "prives" });
   });
 
   it("met d'office de côté une fiche archivée dans AbaNinja", () => {
-    expect(statusOf([card({ archived: true })], side([]))).toMatchObject({ kind: "ignore", auto: true });
+    expect(statusOf([card({ archived: true })], side([]))).toMatchObject({ kind: "ignore", autoReason: "archivee" });
+  });
+
+  it("met d'office de côté un client d'essai créé par l'app dans AbaNinja", () => {
+    expect(statusOf([card({ name: "Client essai BluePoint (à supprimer)" })], side([]))).toMatchObject({ kind: "ignore", autoReason: "essai" });
   });
 
   it("garde reliée une fiche archivée après coup", () => {
@@ -33,7 +37,7 @@ describe("compareCards : fiches déjà reliées ou ignorées", () => {
   });
 
   it("ignore une fiche mise de côté", () => {
-    expect(statusOf([card()], side([], [UUID_LAC]))).toMatchObject({ kind: "ignore", auto: false });
+    expect(statusOf([card()], side([], [UUID_LAC]))).toMatchObject({ kind: "ignore", autoReason: null });
   });
 });
 
@@ -117,9 +121,22 @@ describe("compareCards : fiches absentes de la boutique", () => {
     expect(findStatus(compareCards(cards, side([])), UUID_LAC)).toMatchObject({ kind: "absent", email: "info@lac.ch", sharedEmail: false });
   });
 
-  it("garde l'e-mail d'une société qu'une personne (son contact) porte aussi", () => {
+  it("laisse à la société l'e-mail qu'une personne (son contact) porte aussi : la personne est créée sans", () => {
     const cards = [card(), card({ uuid: UUID_FAVRE, kind: "person", name: "Marie Rochat", emails: ["info@lac.ch"] })];
-    expect(findStatus(compareCards(cards, side([])), UUID_LAC)).toMatchObject({ kind: "absent", email: "info@lac.ch" });
+    const statuses = compareCards(cards, side([]));
+    expect(findStatus(statuses, UUID_LAC)).toMatchObject({ kind: "absent", email: "info@lac.ch" });
+    expect(findStatus(statuses, UUID_FAVRE)).toMatchObject({ kind: "absent", email: null, sharedEmail: true });
+  });
+
+  it("ne donne à aucune fiche un téléphone que plusieurs portent", () => {
+    const cards = [card(), card({ uuid: UUID_PARC, name: "Hôtel du Parc", emails: ["parc@hotel.ch"] })];
+    const statuses = compareCards(cards, side([]));
+    for (const uuid of [UUID_LAC, UUID_PARC]) expect(findStatus(statuses, uuid)).toMatchObject({ kind: "absent", phone: null });
+  });
+
+  it("ne compte pas l'e-mail ni le téléphone d'une fiche mise de côté", () => {
+    const cards = [card(), card({ uuid: UUID_PARC, name: "Fournisseur", emails: ["info@lac.ch"] })];
+    expect(findStatus(compareCards(cards, side([], [UUID_PARC])), UUID_LAC)).toMatchObject({ email: "info@lac.ch", phone: "+41211234567" });
   });
 
   it("ne crée pas non plus une personne avec un e-mail porté par plusieurs personnes", () => {
@@ -127,7 +144,7 @@ describe("compareCards : fiches absentes de la boutique", () => {
     expect(findStatus(compareCards(cards, side([])), UUID_FAVRE)).toMatchObject({ kind: "absent", email: null, sharedEmail: true });
   });
 
-  it("laisse une fiche sans e-mail à compléter dans AbaNinja", () => {
+  it("garde une fiche sans e-mail parmi celles à créer", () => {
     expect(statusOf([card({ uuid: UUID_FAVRE, kind: "person", emails: [] })], side([]), UUID_FAVRE)).toMatchObject({
       kind: "absent",
       email: null,

@@ -20,7 +20,7 @@ export function CardRow({ card, children }: { readonly card: CardView; readonly 
       }
     >
       <s-stack direction="block" gap="small-100">
-        {card.email === null ? <s-text color="subdued">Pas d’e-mail dans AbaNinja</s-text> : <s-text>{card.email}</s-text>}
+        {card.email === null ? <s-text color="subdued">Sans e-mail</s-text> : <s-text>{card.email}</s-text>}
         {card.place === null ? null : <s-text>{card.place}</s-text>}
         {card.tags.length === 0 ? null : (
           <s-stack direction="inline" gap="small-200">

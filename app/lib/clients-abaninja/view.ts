@@ -1,7 +1,9 @@
 import type { CardsListing } from "./abaninja-read.server";
-import { isPrivateCustomersCard, type AbaNinjaCard } from "./cards";
-import type { Candidate, CardStatus, MatchReason } from "./match";
+import type { AbaNinjaCard } from "./cards";
+import type { AutoReason, Candidate, CardStatus, MatchReason } from "./match";
 import type { ShopifyClient, ShopifySide } from "./shopify-client";
+
+export type { AutoReason } from "./match";
 
 /** Ce que la page « Clients AbaNinja » affiche, en données simples (envoyées telles quelles au navigateur). */
 
@@ -41,12 +43,9 @@ export interface CandidatesRow {
 }
 export interface AbsentRow {
   readonly card: CardView;
-  readonly canCreate: boolean;
-  /** Ce que « Créer » fera, ou pourquoi ce n'est pas possible. */
+  /** Ce que « Créer » fera : avec ou sans e-mail, et pourquoi sans. */
   readonly note: string;
 }
-/** Pourquoi une fiche est mise de côté d'office (sans bouton « Remettre ») ; null si elle l'a été à la main. */
-export type AutoReason = "prives" | "archivee";
 
 export interface IgnoredRow {
   readonly card: CardView;
@@ -62,8 +61,6 @@ export interface ComparisonView {
     readonly relie: readonly LinkedRow[];
     readonly ignore: readonly IgnoredRow[];
   };
-  /** Sociétés « Pas encore dans la boutique » que « Créer les N » crée en clients pro (celles qui ont un e-mail libre). */
-  readonly creatable: number;
   /** Fiches AbaNinja illisibles, laissées de côté. */
   readonly skipped: number;
   readonly truncated: boolean;
@@ -73,13 +70,16 @@ const REASON_WORDS: Readonly<Record<MatchReason, string>> = { email: "même e-ma
 
 type AbsentStatus = Extract<CardStatus, { kind: "absent" }>;
 
-export function missingEmailSentence(status: AbsentStatus): string {
-  if (status.sharedEmail) {
-    return `L’e-mail de ${status.card.name} est aussi sur d’autres fiches d’AbaNinja\u202F: il ne désigne pas ce client. Mettez son propre e-mail dans AbaNinja, puis rechargez la page.`;
-  }
-  return status.blockedBy === null
-    ? `${status.card.name} n’a pas d’e-mail dans AbaNinja\u202F: ajoutez-le dans AbaNinja, puis rechargez la page.`
-    : `L’e-mail de ${status.card.name} est déjà celui de ${status.blockedBy} dans la boutique, relié à une autre fiche. Mettez un autre e-mail dans AbaNinja, puis rechargez la page.`;
+/** Pourquoi la fiche n'apporte pas d'e-mail à son client. */
+function noEmailCause(status: AbsentStatus): string {
+  if (status.sharedEmail) return "Son e-mail est aussi sur d’autres fiches d’AbaNinja";
+  return status.blockedBy === null ? "Pas d’e-mail dans AbaNinja" : `Son e-mail est déjà celui de ${status.blockedBy} dans la boutique`;
+}
+
+/** « Pas d’e-mail dans AbaNinja : sera créé en client pro, sans e-mail. … » */
+export function noEmailSentence(status: AbsentStatus): string {
+  const as = status.card.kind === "company" ? "en client pro, sans e-mail" : "sans e-mail";
+  return `${noEmailCause(status)}\u202F: sera créé ${as}. Il pourra se connecter à la boutique quand son e-mail sera ajouté dans Shopify.`;
 }
 
 /** `email` : celui qui servira (pour une fiche à créer, le premier e-mail libre). */
@@ -120,14 +120,9 @@ function personNote(status: AbsentStatus): string {
 }
 
 function absentRow(status: AbsentStatus): AbsentRow {
-  if (status.email === null) return { card: cardView(status.card), canCreate: false, note: missingEmailSentence(status) };
+  if (status.email === null) return { card: cardView(status.card, null), note: noEmailSentence(status) };
   const note = status.card.kind === "company" ? `Sera créé en client pro. ${NO_EMAIL_SENT}` : personNote(status);
-  return { card: cardView(status.card, status.email), canCreate: true, note };
-}
-
-function autoReason(status: Extract<CardStatus, { kind: "ignore" }>): AutoReason | null {
-  if (!status.auto) return null;
-  return isPrivateCustomersCard(status.card) ? "prives" : "archivee";
+  return { card: cardView(status.card, status.email), note };
 }
 
 export function toComparisonView(statuses: readonly CardStatus[], side: ShopifySide, listing: CardsListing): ComparisonView {
@@ -143,7 +138,7 @@ export function toComparisonView(statuses: readonly CardStatus[], side: ShopifyS
       const toFinish = status.card.kind === "company" && !status.client.proReady;
       groups.relie.push({ card: cardView(status.card), client: clientView(status.client), toFinish });
     }
-    else if (status.kind === "ignore") groups.ignore.push({ card: cardView(status.card), autoReason: autoReason(status) });
+    else if (status.kind === "ignore") groups.ignore.push({ card: cardView(status.card), autoReason: status.autoReason });
     else if (status.kind === "absent") groups.absent.push(absentRow(status));
     else if (status.kind === "meme_email") groups.meme_email.push({ card: cardView(status.card), candidates: [candidateView(status.candidate)] });
     else groups.a_verifier.push({ card: cardView(status.card), candidates: status.candidates.map(candidateView) });
@@ -157,7 +152,6 @@ export function toComparisonView(statuses: readonly CardStatus[], side: ShopifyS
       ignore: groups.ignore.length,
     },
     groups,
-    creatable: groups.absent.filter((row) => row.canCreate && row.card.isCompany).length,
     skipped: listing.skipped,
     truncated: listing.truncated || side.truncated,
   };

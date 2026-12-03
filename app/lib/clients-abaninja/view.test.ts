@@ -10,7 +10,7 @@ function view(cards: ReturnType<typeof card>[], shopify: ReturnType<typeof side>
 }
 
 describe("toComparisonView", () => {
-  it("compte les fiches de chaque groupe et celles qu'un lot peut créer", () => {
+  it("compte les fiches de chaque groupe, sociétés et personnes, avec ou sans e-mail", () => {
     const cards = [
       card(),
       card({ uuid: UUID_PARC, name: "Hôtel du Parc", emails: ["parc@hotel.ch"], phone: null }),
@@ -18,27 +18,24 @@ describe("toComparisonView", () => {
     ];
     const result = view(cards, side([client({ email: "info@lac.ch" })]));
     expect(result.counts).toEqual({ meme_email: 1, a_verifier: 0, absent: 2, relie: 0, ignore: 0 });
-    expect(result.creatable).toBe(1);
   });
 
-  it("ne compte dans le lot que les sociétés : une personne avec e-mail se crée une par une", () => {
-    const cards = [card(), card({ uuid: UUID_FAVRE, kind: "person", name: "Luc Favre", emails: ["luc@favre.ch"], phone: null })];
-    const result = view(cards, side([]));
-    expect(result.creatable).toBe(1);
-    expect(result.groups.absent.find((row) => row.card.uuid === UUID_FAVRE)?.canCreate).toBe(true);
-  });
-
-  it("explique qu'un e-mail partagé par plusieurs fiches ne sert pas à créer", () => {
+  it("explique qu'un e-mail partagé par plusieurs fiches n'est pas repris : la fiche est créée sans", () => {
     const cards = [card(), card({ uuid: UUID_PARC, name: "Hôtel du Parc", emails: ["info@lac.ch"] })];
     const row = view(cards, side([])).groups.absent.find((absentRow) => absentRow.card.uuid === UUID_PARC);
-    expect(row?.canCreate).toBe(false);
-    expect(row?.note).toContain("aussi sur d’autres fiches d’AbaNinja");
-    expect(view(cards, side([])).creatable).toBe(0);
+    expect(row?.card.email).toBeNull();
+    expect(row?.note).toBe(
+      "Son e-mail est aussi sur d’autres fiches d’AbaNinja\u202F: sera créé en client pro, sans e-mail. Il pourra se connecter à la boutique quand son e-mail sera ajouté dans Shopify.",
+    );
   });
 
   it("dit pourquoi une fiche est mise de côté d'office", () => {
-    const cards = [card({ archived: true }), card({ uuid: UUID_PARC, name: "Clients privés", number: "1062" })];
-    expect(view(cards, side([])).groups.ignore.map((row) => row.autoReason)).toEqual(["archivee", "prives"]);
+    const cards = [
+      card({ archived: true }),
+      card({ uuid: UUID_PARC, name: "Clients privés", number: "1062" }),
+      card({ uuid: UUID_FAVRE, name: "Client pro fictif · essai BluePoint" }),
+    ];
+    expect(view(cards, side([])).groups.ignore.map((row) => row.autoReason)).toEqual(["archivee", "prives", "essai"]);
   });
 
   it("écrit les raisons en mots et montre où habite le client", () => {
@@ -61,7 +58,6 @@ describe("toComparisonView", () => {
       place: "1095 Lutry",
       tags: ["Restaurant"],
     });
-    expect(row?.canCreate).toBe(true);
     expect(row?.note).toBe("Sera créé en client pro. Aucun e-mail ne lui sera envoyé.");
   });
 
@@ -75,21 +71,25 @@ describe("toComparisonView", () => {
     );
   });
 
-  it("une fiche sans e-mail ne peut pas être créée et la page dit quoi faire", () => {
-    const [row] = view([card({ emails: [] })], side([])).groups.absent;
-    expect(row?.canCreate).toBe(false);
-    expect(row?.note).toBe("Restaurant du Lac Sàrl n’a pas d’e-mail dans AbaNinja\u202F: ajoutez-le dans AbaNinja, puis rechargez la page.");
+  it("une fiche sans e-mail est créée quand même, et la page dit ce que ça change", () => {
+    const [company] = view([card({ emails: [] })], side([])).groups.absent;
+    expect(company?.note).toBe(
+      "Pas d’e-mail dans AbaNinja\u202F: sera créé en client pro, sans e-mail. Il pourra se connecter à la boutique quand son e-mail sera ajouté dans Shopify.",
+    );
+    const [person] = view([card({ kind: "person", name: "Luc Favre", emails: [] })], side([])).groups.absent;
+    expect(person?.note).toBe(
+      "Pas d’e-mail dans AbaNinja\u202F: sera créé sans e-mail. Il pourra se connecter à la boutique quand son e-mail sera ajouté dans Shopify.",
+    );
   });
 
-  it("dit quel e-mail servira, et pourquoi un e-mail déjà pris bloque la création", () => {
+  it("dit quel e-mail servira, et qu'un e-mail déjà pris n'est pas repris", () => {
     const parc = card({ uuid: UUID_PARC, name: "Hôtel du Parc", emails: ["pris@x.ch"], phone: null });
     const holder = client({ email: "pris@x.ch", link: { uuid: UUID_PARC, kind: "company", number: null }, proReady: true });
     const both = view([card({ emails: ["pris@x.ch", "libre@x.ch"] }), parc], side([holder]));
     expect(both.groups.absent[0]?.card.email).toBe("libre@x.ch");
     const blocked = view([card({ emails: ["pris@x.ch"] }), parc], side([holder])).groups.absent[0];
-    expect(blocked?.canCreate).toBe(false);
     expect(blocked?.note).toBe(
-      "L’e-mail de Restaurant du Lac Sàrl est déjà celui de Paul Martin dans la boutique, relié à une autre fiche. Mettez un autre e-mail dans AbaNinja, puis rechargez la page.",
+      "Son e-mail est déjà celui de Paul Martin dans la boutique\u202F: sera créé en client pro, sans e-mail. Il pourra se connecter à la boutique quand son e-mail sera ajouté dans Shopify.",
     );
   });
 
