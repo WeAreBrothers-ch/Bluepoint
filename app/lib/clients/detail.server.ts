@@ -5,7 +5,7 @@ import { swissIsoDate } from "../agenda/dates";
 import { AGENDA_ORDER_FIELDS } from "../agenda/query";
 import { logError } from "../core/logger.server";
 import { toOrderListItem, type OrderListItem, type OrderListNode } from "../commandes/list";
-import { CUSTOMER_FIELDS } from "../commande/queries";
+import { CUSTOMER_FIELDS } from "../commande/customer-queries";
 import { runAdminGraphql } from "../shopify/graphql.server";
 import { CLIENT_STATS_FIELDS, toClientListItem, type ClientListItem, type ClientStatsNode } from "./list";
 

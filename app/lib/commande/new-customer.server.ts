@@ -6,7 +6,7 @@ import { runAdminMutation } from "../shopify/graphql.server";
 import { plainShopifyRefusal } from "../shopify/plain-refusal";
 import { toCustomerOption } from "./customers";
 import { toCustomerInput, type NewCustomerInput } from "./new-customer";
-import { CUSTOMER_FIELDS, type CustomerNode } from "./queries";
+import { CUSTOMER_FIELDS, type CustomerNode } from "./customer-queries";
 import type { CustomerOption } from "./types";
 
 /** Crée la fiche d'un nouveau client dans Shopify (Admin API 2026-10, `write_customers`). */

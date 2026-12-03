@@ -1,7 +1,8 @@
 import { swissIsoDate } from "../agenda/dates";
 import { PRO_CUSTOMER_TAGS } from "../agenda/mapping";
+import { normalizePhoneE164 } from "../factures/phone";
 import { parseGid } from "../shopify/ids";
-import type { CompanyContactNode, CustomerAddressNode, CustomerNode, LastOrderNode } from "./queries";
+import type { CompanyContactNode, CustomerAddressNode, CustomerNode, LastOrderNode } from "./customer-queries";
 import type { B2bOption, CustomerOption, LastOrder, PhoneOrderLine, ShippingAddress } from "./types";
 
 /** Recherche de clients : texte saisi → filtre Shopify, et réponse GraphQL → options affichées. */
@@ -12,9 +13,12 @@ const MAX_SEARCH_LENGTH = 80;
 /**
  * Texte libre → filtre `customers(query:)`. Les caractères de syntaxe de recherche
  * (guillemets, deux-points, parenthèses…) sont retirés : la saisie reste une recherche
- * plein texte (nom, entreprise, téléphone, e-mail). `null` si trop court.
+ * plein texte (nom, entreprise, téléphone, e-mail). Un numéro est écrit +41… comme Shopify
+ * le range (« 021 312 20 92 » n'y trouve rien). `null` si trop court.
  */
 export function customerSearchQuery(raw: string): string | null {
+  const phone = /[a-z@]/i.test(raw) ? null : normalizePhoneE164(raw);
+  if (phone !== null) return phone;
   const term = raw
     .replace(/["'\\:()[\]{}<>!*]/g, " ")
     .replace(/\s+/g, " ")

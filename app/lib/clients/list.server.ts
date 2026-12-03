@@ -1,6 +1,6 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { logError } from "../core/logger.server";
-import { CUSTOMER_FIELDS } from "../commande/queries";
+import { CUSTOMER_FIELDS } from "../commande/customer-queries";
 import { runAdminGraphql } from "../shopify/graphql.server";
 import {
   CLIENTS_PAGE_SIZE,

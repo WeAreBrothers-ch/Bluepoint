@@ -1,5 +1,7 @@
 import type { IsoDate } from "../metafields/definitions";
-import type { CustomerNode, VariantNode } from "./queries";
+import type { DirectoryNode } from "./customer-directory";
+import type { CustomerNode } from "./customer-queries";
+import type { VariantNode } from "./queries";
 import type { CustomerGid, PhoneOrderInput, ProductOption, VariantGid } from "./types";
 
 /** Données de test de la commande par téléphone (aucun vrai client). */
@@ -76,6 +78,23 @@ export function variantNode(overrides: Partial<VariantNode> = {}): VariantNode {
       hasOnlyDefaultVariant: true,
       featuredMedia: { preview: { image: { url: "https://cdn.shopify.com/a.jpg", altText: null } } },
     },
+    ...overrides,
+  };
+}
+
+/** Client du répertoire : par défaut un pro (entreprise B2B), numéro sur la fiche et sur l'adresse. */
+export function directoryNode(overrides: Partial<DirectoryNode> = {}): DirectoryNode {
+  return {
+    id: "gid://shopify/Customer/1",
+    displayName: "info@vintagewinebar.ch",
+    firstName: null,
+    lastName: null,
+    tags: ["pro"],
+    numberOfOrders: "3",
+    defaultEmailAddress: { emailAddress: "Info@VintageWineBar.ch" },
+    defaultPhoneNumber: { phoneNumber: "+41213122092" },
+    defaultAddress: { company: null, zip: "1003", city: "Lausanne", phone: "021 312 20 92" },
+    companyContactProfiles: [{ company: { name: "Vintage Wine Bar Sàrl" } }],
     ...overrides,
   };
 }

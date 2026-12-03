@@ -5,20 +5,25 @@ import type { ShopifyRequestError } from "../shopify/errors";
 import { runAdminGraphql } from "../shopify/graphql.server";
 import { collectPages, type Page } from "../shopify/paginate";
 import { toProductOptions } from "./catalog";
-import { toCustomerOptions, toShippingAddress } from "./customers";
+import { toCustomerOption, toCustomerOptions, toShippingAddress } from "./customers";
 import { pickFulfillmentTemplate, pickNetTemplate, type ChosenTemplate } from "./payload";
+import {
+  CUSTOMER_ADDRESS_QUERY,
+  CUSTOMER_BY_ID_QUERY,
+  CUSTOMER_BY_ID_QUERY_WITHOUT_B2B,
+  CUSTOMER_SEARCH_LIMIT,
+  CUSTOMER_SEARCH_QUERY,
+  CUSTOMER_SEARCH_QUERY_WITHOUT_B2B,
+  type CustomerAddressData,
+  type CustomerByIdData,
+  type CustomerSearchData,
+} from "./customer-queries";
 import {
   CATALOG_MAX_VARIANTS,
   CATALOG_PAGE_SIZE,
   CATALOG_QUERY,
-  CUSTOMER_ADDRESS_QUERY,
-  CUSTOMER_SEARCH_LIMIT,
-  CUSTOMER_SEARCH_QUERY,
-  CUSTOMER_SEARCH_QUERY_WITHOUT_B2B,
   PAYMENT_TERMS_TEMPLATES_QUERY,
   type CatalogData,
-  type CustomerAddressData,
-  type CustomerSearchData,
   type PaymentTermsTemplatesData,
   type VariantNode,
 } from "./queries";
@@ -37,6 +42,19 @@ export async function searchCustomers(
   logError("Recherche client avec B2B refusée, nouvel essai sans B2B", withB2b.error);
   const basic = await runAdminGraphql<CustomerSearchData>(admin, CUSTOMER_SEARCH_QUERY_WITHOUT_B2B, variables);
   return basic.ok ? success(toCustomerOptions(basic.value.customers.nodes)) : failure(basic.error);
+}
+
+/** Fiche complète d'un client (avec ses entreprises B2B, sinon sans) ; `null` s'il n'existe plus. */
+export async function loadCustomerOption(
+  admin: AdminApiContext,
+  customerId: CustomerGid,
+): Promise<Result<CustomerOption | null, ShopifyRequestError>> {
+  const withB2b = await runAdminGraphql<CustomerByIdData>(admin, CUSTOMER_BY_ID_QUERY, { id: customerId });
+  if (!withB2b.ok) logError("Fiche client avec B2B refusée, nouvel essai sans B2B", withB2b.error);
+  const result = withB2b.ok ? withB2b : await runAdminGraphql<CustomerByIdData>(admin, CUSTOMER_BY_ID_QUERY_WITHOUT_B2B, { id: customerId });
+  if (!result.ok) return result;
+  const node = result.value.customer;
+  return success(node === null ? null : toCustomerOption(node));
 }
 
 export interface Catalog {

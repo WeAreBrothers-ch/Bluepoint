@@ -1,4 +1,5 @@
 import { longDay } from "../../lib/agenda/dates";
+import { customerTitle } from "../../lib/commande/customer-hits";
 import { productLabel } from "../../lib/commande/totals";
 import type { B2bOption, CustomerOption, PhoneOrderLine, ProductOption } from "../../lib/commande/types";
 import { ClientKindBadge } from "../ClientKindBadge";
@@ -90,7 +91,7 @@ function CustomerCard(props: CardProps) {
       <s-box padding="base" border="base" borderRadius="base">
         <s-stack direction="block" gap="small-300">
           <s-stack direction="inline" gap="small-200" alignItems="center">
-            <s-text type="strong">{customer.displayName}</s-text>
+            <s-text type="strong">{customerTitle(customer)}</s-text>
             <ClientKindBadge isPro={customer.isPro} />
           </s-stack>
           {customer.addressLines.length === 0 ? (

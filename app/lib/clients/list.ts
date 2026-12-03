@@ -1,5 +1,5 @@
 import { toCustomerOption } from "../commande/customers";
-import type { CustomerNode } from "../commande/queries";
+import type { CustomerNode } from "../commande/customer-queries";
 import { decimalToCents } from "../commande/totals";
 import type { CustomerOption } from "../commande/types";
 

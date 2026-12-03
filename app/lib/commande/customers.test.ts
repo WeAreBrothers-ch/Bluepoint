@@ -9,6 +9,12 @@ describe("customerSearchQuery", () => {
     expect(customerSearchQuery('tag:"vip" OR (x)')).toBe("tag vip OR x");
     expect(customerSearchQuery("a")).toBeNull();
   });
+
+  it("écrit un numéro comme Shopify le range (+41…)", () => {
+    expect(customerSearchQuery("021 312 20 92")).toBe("+41213122092");
+    expect(customerSearchQuery("0041 79 123 45 67")).toBe("+41791234567");
+    expect(customerSearchQuery("312 20 92")).toBe("312 20 92");
+  });
 });
 
 describe("toCustomerOption", () => {

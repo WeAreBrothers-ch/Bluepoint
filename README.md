@@ -60,8 +60,11 @@ Elle sert à l’équipe, pas aux clients :
   seule : elle remplace l’ancienne photo sans toucher au prix ni au stock). Autorisation `write_files`.
 - **Réglages** (`/app/reglages`) : vendeur, TVA, IBAN / QR-IBAN, délai de paiement, automatismes.
 - **Webhook `fulfillments/create`** : facture automatique si le réglage est activé.
-- **Nouvelle commande (téléphone)** (`/app/commande`) : recherche du client (nom, entreprise, téléphone,
-  e-mail), entreprise B2B si le client en a une (prix du catalogue via `draftOrderCalculate`), produits
+- **Nouvelle commande (téléphone)** (`/app/commande`) : recherche du client à chaque lettre (entreprise,
+  nom, téléphone sous toute écriture, e-mail, localité, NPA, fautes de frappe) dans le répertoire de tous les
+  clients, lu à l’ouverture (`/app/repertoire-clients`, liste sans filtre : un client créé à l’instant y est
+  déjà) ; la fiche complète est lue au choix (`/app/client-commande/:id`) ; tant que le répertoire n’est pas
+  complet, la recherche de Shopify (`/app/recherche-clients`) complète les résultats. Entreprise B2B si le client en a une (prix du catalogue via `draftOrderCalculate`), produits
   actifs avec stock (avertissement sans blocage), raccourcis cartons de 6 et 12, dates et mode de
   livraison, note interne, « bon de commande » (net N jours, N = délai des réglages) ou « payé ».
   Crée une commande provisoire étiquetée `telephone` avec les métachamps `$app`, puis la termine.
