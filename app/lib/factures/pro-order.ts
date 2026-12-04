@@ -4,8 +4,8 @@ import { hasProTag } from "./pro-tag";
 
 /**
  * Commande d'un professionnel et état de son paiement, tels que Shopify les décrit.
- * Un pro est un client marqué « pro » (c'est aussi ce qui donne droit aux prix pro)
- * ou un acheteur rattaché à une entreprise Shopify (B2B).
+ * Un pro est un client marqué « pro » ou un acheteur rattaché à une entreprise Shopify (B2B) ;
+ * c'est l'entreprise qui donne droit aux prix pros (liste « Prix pros » du marché « Pros »).
  */
 
 const COMPANY_ENTITY = "PurchasingCompany";

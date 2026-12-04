@@ -2,6 +2,7 @@ import { CARTON_SIZE } from "../commande/types";
 import { normalizeSearch } from "../commande/catalog";
 import { decimalToCents } from "../commande/totals";
 import { formatInteger } from "../format/money";
+import { NO_PRO_PRICES, type ProPrices } from "../prix/pro-list";
 import { parseGid } from "../shopify/ids";
 
 /**
@@ -81,7 +82,10 @@ export interface StockItem {
   /** Pour changer la photo du vin. */
   readonly productId: string;
   readonly label: string;
+  /** Prix particulier (le prix de la bouteille dans Shopify). */
   readonly priceCents: number | null;
+  /** Prix pro fixe de la liste « Prix pros » ; `null` : pas de prix pro, les pros paient le prix particulier. */
+  readonly proPriceCents: number | null;
   readonly imageUrl: string | null;
   readonly imageAlt: string;
   /** Bouteilles qu'on peut encore vendre. */
@@ -104,7 +108,7 @@ function quantity(quantities: readonly { readonly name: string; readonly quantit
   return quantities.find((entry) => entry.name === name)?.quantity ?? 0;
 }
 
-export function toStockItem(node: StockVariantNode): StockItem {
+export function toStockItem(node: StockVariantNode, proPrices: ProPrices = NO_PRO_PRICES): StockItem {
   const label = node.product.hasOnlyDefaultVariant ? node.product.title : `${node.product.title} — ${node.title}`;
   const image = node.product.featuredMedia?.preview?.image ?? null;
   const level = node.inventoryItem?.tracked ? (node.inventoryItem.inventoryLevels.nodes[0] ?? null) : null;
@@ -113,6 +117,7 @@ export function toStockItem(node: StockVariantNode): StockItem {
     productId: node.product.id,
     label,
     priceCents: decimalToCents(node.price),
+    proPriceCents: proPrices.get(node.id) ?? null,
     imageUrl: image?.url ?? null,
     imageAlt: image?.altText?.trim() || label,
   };

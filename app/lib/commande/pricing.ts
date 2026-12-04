@@ -2,8 +2,8 @@ import type { DraftOrderCalculateData } from "./mutations";
 import { decimalToCents } from "./totals";
 
 /**
- * Prix de ce client calculés par Shopify (`draftOrderCalculate`) : catalogue B2B de l'entreprise
- * et remises automatiques (ex. « Prix pro »), prêts pour le récapitulatif.
+ * Prix de ce client calculés par Shopify (`draftOrderCalculate`) : prix pros de l'entreprise (liste « Prix pros »)
+ * et remises automatiques, prêts pour le récapitulatif.
  */
 
 export interface B2bPrices {

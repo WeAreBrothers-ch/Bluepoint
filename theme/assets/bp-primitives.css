@@ -94,19 +94,12 @@
 
 /* ---------- Prix pro (voir snippets/bp-price.liquid) ---------- */
 
-/* Prix public barré, prix pro à côté en bleu. */
-.bp-price__was {
-  margin-right: 0.6em;
-  white-space: nowrap;
-  color: var(--encre-douce);
-  text-decoration: line-through;
-}
-
+/* Le prix d'un pro connecté, en bleu. */
 .bp-price__pro {
   color: var(--accent);
 }
 
-/* « Prix pro −15 % » en bleu. */
+/* « Prix pro » en bleu. */
 .bp-pro-badge {
   color: var(--accent);
 }

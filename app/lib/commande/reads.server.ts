@@ -4,6 +4,7 @@ import { logError } from "../core/logger.server";
 import type { ShopifyRequestError } from "../shopify/errors";
 import { runAdminGraphql } from "../shopify/graphql.server";
 import { collectPages, type Page } from "../shopify/paginate";
+import { loadProPrices } from "../prix/pro-list.server";
 import { toProductOptions } from "./catalog";
 import { toCustomerOption, toCustomerOptions, toShippingAddress } from "./customers";
 import { pickFulfillmentTemplate, pickNetTemplate, type ChosenTemplate } from "./payload";
@@ -72,10 +73,13 @@ function catalogPage(admin: AdminApiContext) {
   };
 }
 
+/** Les vins en vente, avec leurs deux prix. Prix pros illisibles : les vins restent proposés, sans prix pro affiché. */
 export async function loadCatalog(admin: AdminApiContext): Promise<Result<Catalog, ShopifyRequestError>> {
-  const pages = await collectPages(catalogPage(admin), CATALOG_PAGE_SIZE, CATALOG_MAX_VARIANTS);
+  const [pages, proPrices] = await Promise.all([collectPages(catalogPage(admin), CATALOG_PAGE_SIZE, CATALOG_MAX_VARIANTS), loadProPrices(admin)]);
   if (!pages.ok) return pages;
-  return success({ products: toProductOptions(pages.value.items), truncated: pages.value.truncated });
+  if (!proPrices.ok) logError("Prix pros illisibles (commande par téléphone)", proPrices.error);
+  const prices = proPrices.ok ? proPrices.value.prices : undefined;
+  return success({ products: toProductOptions(pages.value.items, prices), truncated: pages.value.truncated });
 }
 
 /** Adresse par défaut du client, relue chez Shopify. `null` si le client n'en a pas. */

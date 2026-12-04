@@ -48,9 +48,15 @@ function form(fields: Record<string, string>): FormData {
 const place = { inventoryItemId: "gid://shopify/InventoryItem/7", locationId: "gid://shopify/Location/3", key: "1b9d6bcd-bbfd-4b2d" };
 
 describe("stock des vins", () => {
+  it("prend le prix pro de la liste « Prix pros », vin par vin", () => {
+    const node = variant("Barolo", { available: 6, onHand: 6, committed: 0 });
+    expect(toStockItem(node, new Map([[node.id, 3652]])).proPriceCents).toBe(3652);
+    expect(toStockItem(node, new Map([["gid://shopify/ProductVariant/999", 3652]])).proPriceCents).toBeNull();
+  });
+
   it("lit le disponible, la cave et le réservé", () => {
     const item = toStockItem(variant("Passione di Re", { available: 5, onHand: 11, committed: 6 }));
-    expect(item).toMatchObject({ label: "Passione di Re", priceCents: 4500, available: 5, onHand: 11, committed: 6, level: "bas" });
+    expect(item).toMatchObject({ label: "Passione di Re", priceCents: 4500, proPriceCents: null, available: 5, onHand: 11, committed: 6, level: "bas" });
     expect(item.place).toEqual({ inventoryItemId: "gid://shopify/InventoryItem/7", locationId: "gid://shopify/Location/3" });
     expect(availableText(item)).toBe("5 bouteilles disponibles");
     expect(reservedText(item)).toBe("En cave\u202F: 1 carton et 5 bouteilles, dont 6 bouteilles réservées (commandes à livrer)");

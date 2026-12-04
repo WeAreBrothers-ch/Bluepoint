@@ -3,9 +3,9 @@
   1. Visiteur ou client particulier : connexion + demande de compte pro.
   2. Client connecté sans entreprise : explication + demande de rattachement.
   3. Professionnel connecté (compte B2B Shopify) : accueil, accès à la boutique.
-  Pour l'instant (13/11), la boutique pro n'est pas ouverte : la page sert à envoyer une demande, traitée en interne ;
-  le client reçoit un e-mail quand son compte est validé. Aucun prix ni réduction n'est annoncé ici.
-  Le catalogue B2B n’est pas utilisable sur l’abonnement Basic.
+  Boutique pro ouverte depuis le 04/12/2026 : un pro connecté voit ses prix pros partout sur le site (liste « Prix pros »
+  du marché B2B « Pros », remplie par l’app de gestion). Les demandes de compte sont traitées en interne ;
+  le client reçoit un e-mail quand son compte est validé.
   Mise en page : à gauche, le titre et les conditions en quatre tuiles (elles restent à l’écran quand on remplit le
   formulaire) ; à droite, un seul cadre avec la connexion puis la demande de compte.
 {%- endcomment -%}
@@ -144,7 +144,7 @@
     { "type": "textarea", "id": "not_linked_text", "label": "Texte (connecté sans entreprise)", "default": "Votre compte n’est pas encore rattaché à une entreprise. Envoyez-nous votre demande, nous l’ouvrons ensuite." },
     { "type": "header", "content": "Professionnel connecté" },
     { "type": "text", "id": "welcome_title", "label": "Titre", "default": "Bienvenue dans votre espace pro." },
-    { "type": "textarea", "id": "welcome_text", "label": "Texte", "default": "Votre compte pro est validé. Nous vous écrirons dès l’ouverture de la boutique professionnelle." },
+    { "type": "textarea", "id": "welcome_text", "label": "Texte", "default": "Votre compte pro est validé : connecté, vous voyez vos prix pros partout sur le site. Payez sur facture à 30 jours, ou par carte avec 2 % de rabais." },
     { "type": "text", "id": "shop_label", "label": "Bouton boutique", "default": "Commander" }
   ],
   "blocks": [

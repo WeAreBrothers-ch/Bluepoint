@@ -17,6 +17,7 @@ export function product(overrides: Partial<ProductOption> = {}): ProductOption {
     variantTitle: null,
     sku: "CHA-75",
     priceCents: 1850,
+    proPriceCents: 1600,
     available: 24,
     imageUrl: null,
     imageAlt: "Chasselas de Lavaux",

@@ -66,7 +66,12 @@ describe("toCustomerOption", () => {
 
 describe("catalogue", () => {
   it("lit prix, stock suivi et vignette", () => {
-    expect(toProductOption(variantNode())).toMatchObject({ priceCents: 1850, available: 24, variantTitle: null, imageAlt: "Chasselas de Lavaux" });
+    expect(toProductOption(variantNode())).toMatchObject({ priceCents: 1850, proPriceCents: null, available: 24, variantTitle: null, imageAlt: "Chasselas de Lavaux" });
+  });
+
+  it("ajoute le prix pro de la liste « Prix pros »", () => {
+    const node = variantNode();
+    expect(toProductOption(node, new Map([[node.id, 1600]]))).toMatchObject({ priceCents: 1850, proPriceCents: 1600 });
   });
 
   it("stock non suivi = null, variante nommée gardée", () => {

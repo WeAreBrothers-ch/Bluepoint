@@ -1,4 +1,4 @@
-/** Un pro est un client marqué « pro » (c'est aussi ce qui donne droit aux prix pro). Fonction pure. */
+/** Un pro est un client marqué « pro » (les prix pros, eux, viennent de son entreprise Shopify). Fonction pure. */
 
 export const PRO_TAG = "pro";
 

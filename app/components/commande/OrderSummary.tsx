@@ -3,7 +3,7 @@ import type { OrderTotals, StockWarning } from "../../lib/commande/totals";
 import { formatChf, formatInteger } from "../../lib/format/money";
 import { FILL } from "../fill";
 
-/** Récapitulatif : vins, remise (ex. prix pro), total, alertes de stock et bouton « Enregistrer la commande ». */
+/** Récapitulatif : vins, remise éventuelle, total, alertes de stock et bouton « Enregistrer la commande ». */
 
 /** D'où viennent les prix affichés. */
 export type PriceSource = "normal" | "calcul" | "client" | "indisponible";
@@ -17,7 +17,7 @@ const PRICE_NOTES: Readonly<Record<PriceSource, string>> = {
 
 interface OrderSummaryProps {
   readonly totals: OrderTotals;
-  /** Remise sur la commande (ex. « Prix pro ») calculée par Shopify, en centimes. */
+  /** Remise sur la commande calculée par Shopify, en centimes. */
   readonly discountCents: number;
   readonly warnings: readonly StockWarning[];
   readonly priceSource: PriceSource;

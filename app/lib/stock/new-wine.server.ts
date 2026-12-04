@@ -1,5 +1,5 @@
 import { CARTON_SIZE } from "../commande/types";
-import { publicCentsFromPro } from "../prix/pro";
+import { findProPriceList, saveProPrice } from "../prix/pro-list.server";
 import { PAS_ENCORE_ACTIVE } from "../titres";
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { logError, logInfo } from "../core/logger.server";
@@ -44,7 +44,7 @@ query OuMettreLeVinSansCanaux($title: String!) {
 const CREATE_MUTATION = `#graphql
 mutation NouveauVin($input: ProductSetInput!) {
   productSet(synchronous: true, input: $input) {
-    product { id }
+    product { id variants(first: 1) { nodes { id } } }
     userErrors { field message }
   }
 }`;
@@ -57,7 +57,7 @@ mutation MettreEnVente($id: ID!, $input: [PublicationInput!]!) {
 }`;
 
 interface CreatePayload {
-  readonly product: { readonly id: string } | null;
+  readonly product: { readonly id: string; readonly variants: { readonly nodes: readonly { readonly id: string }[] } } | null;
   readonly userErrors: readonly { readonly field: readonly string[] | null; readonly message: string }[];
 }
 
@@ -112,13 +112,29 @@ function productInput(input: NewWineInput, locationId: string, files: ReturnType
     variants: [
       {
         optionValues: [{ optionName: "Title", name: "Default Title" }],
-        // Le prix saisi est le prix pro ; Shopify garde le prix particulier (+ 15 %).
-        price: shopifyPrice(publicCentsFromPro(input.priceCents)),
+        // Le prix de la bouteille est le prix particulier ; le prix pro va ensuite dans la liste « Prix pros ».
+        price: shopifyPrice(input.priceCents),
         inventoryItem: { tracked: true },
         inventoryQuantities: [{ locationId, name: "available", quantity: input.quantity }],
       },
     ],
   };
+}
+
+/** Le vin existe déjà : un prix pro manqué ne l'annule pas, il se rattrape avec « Modifier les prix ». */
+async function saveNewWineProPrice(admin: AdminApiContext, variantId: string | null, cents: number, productId: string): Promise<boolean> {
+  if (variantId === null) {
+    logError("Nouveau vin : variante introuvable, prix pro non posé", new Error("Variante absente de la réponse"), { productId });
+    return false;
+  }
+  const list = await findProPriceList(admin);
+  if (!list.ok || list.value === null) {
+    logError("Nouveau vin : liste des prix pros introuvable", list.ok ? new Error("Aucune liste « Prix pros » active") : list.error, { productId });
+    return false;
+  }
+  const saved = await saveProPrice(admin, list.value, variantId, cents);
+  if (!saved.ok) logError("Nouveau vin : prix pro non posé", saved.error, { productId });
+  return saved.ok;
 }
 
 export async function handleNewWine(admin: AdminApiContext, form: FormData): Promise<NewWineResult> {
@@ -127,7 +143,12 @@ export async function handleNewWine(admin: AdminApiContext, form: FormData): Pro
     return { ok: false, intent: "nouveau_vin", message: "Il manque quelque chose : regardez les cases en rouge.", values: parsed.values, errors: parsed.errors };
   }
   const { input } = parsed;
-  const values = { ...input.values, price: shopifyPrice(input.priceCents), quantity: String(input.quantity / CARTON_SIZE) };
+  const values = {
+    ...input.values,
+    proPrice: shopifyPrice(input.proPriceCents),
+    price: shopifyPrice(input.priceCents),
+    quantity: String(input.quantity / CARTON_SIZE),
+  };
   const places = await findPlaces(admin, input.title);
   if (places === null || places.locationId === null) {
     return { ok: false, intent: "nouveau_vin", message: "Shopify ne répond pas pour le moment. Réessayez dans un instant : rien n’a été créé.", values, errors: {} };
@@ -169,7 +190,9 @@ export async function handleNewWine(admin: AdminApiContext, form: FormData): Pro
     if (publish.ok) published = true;
     else logError("Nouveau vin créé mais pas mis en vente", publish.error, { productId });
   }
-  logInfo("Nouveau vin", { productId, quantity: input.quantity, published, photo: files !== null });
+  const proSaved = await saveNewWineProPrice(admin, created.value.product.variants.nodes[0]?.id ?? null, input.proPriceCents, productId);
+  logInfo("Nouveau vin", { productId, quantity: input.quantity, published, photo: files !== null, proSaved });
   const photoMissed = photo !== null && files === null ? " La photo n’a pas pu être envoyée : ajoutez-la avec « Ajouter une photo »." : "";
-  return { ok: true, intent: "nouveau_vin", message: `${createdMessage(input, published)}${photoMissed}` };
+  const proMissed = proSaved ? "" : " Le prix pro n’a pas pu être enregistré : les pros paient le prix particulier tant que vous ne l’avez pas mis avec « Modifier les prix ».";
+  return { ok: true, intent: "nouveau_vin", message: `${createdMessage(input, published)}${proMissed}${photoMissed}` };
 }

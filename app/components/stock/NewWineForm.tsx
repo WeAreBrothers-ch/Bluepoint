@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { BOTTLE_SIZE_CHOICES, COUNTRY_CHOICES, EMPTY_NEW_WINE, isChampagneChoice, WINE_TYPES, type NewWineErrors, type NewWineField, type NewWineResult, type NewWineValues } from "../../lib/stock/new-wine";
+import { NewWinePrices } from "./NewWinePrices";
 import { PhotoPicker } from "./PhotoPicker";
 import { ChoiceButtons } from "../ChoiceButtons";
 import { FILL } from "../fill";
 
 /**
- * « Nouveau vin », en haut de la page Stock : nom, producteur, sorte, pays, contenance, prix, bouteilles en cave et photo.
+ * « Nouveau vin », en haut de la page Stock : nom, producteur, sorte, pays, contenance, prix pro et particulier, bouteilles en cave et photo.
  * Le pays et la contenance servent à compter les litres vendus (page « Litres vendus »).
  * Une fois créé, le vin apparaît dans la liste, sur le site et dans « Prendre une commande ».
  */
@@ -88,13 +89,7 @@ export function NewWineForm({ onCreated, onCancel }: NewWineFormProps) {
               <s-text-field label="Année (facultatif)" name="vintage" value={values.vintage} details="Ex. 2022" {...errorProps(errors, "vintage")} />
               <s-text-field label="Appellation (facultatif)" name="appellation" value={values.appellation} details="Ex. Dézaley AOC, Barolo DOCG" {...errorProps(errors, "appellation")} />
               <s-text-field label="Région (facultatif)" name="region" value={values.region} details="Ex. Piémont, Lavaux" {...errorProps(errors, "region")} />
-              <s-text-field
-                label="Prix pro d’une bouteille (CHF)"
-                name="price"
-                value={values.price}
-                details="Ex. 25.50. Les particuliers paieront 15 % de plus sur le site."
-                {...errorProps(errors, "price")}
-              />
+              <NewWinePrices proPrice={values.proPrice} price={values.price} proError={errors.proPrice} priceError={errors.price} />
               <s-number-field
                 label="Cartons en cave"
                 name="quantity"

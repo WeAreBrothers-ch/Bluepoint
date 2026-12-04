@@ -107,7 +107,10 @@ export interface ProductOption {
   /** `null` pour la variante unique par défaut. */
   readonly variantTitle: string | null;
   readonly sku: string | null;
+  /** Prix particulier (prix de la bouteille dans Shopify). */
   readonly priceCents: number;
+  /** Prix pro fixe de la liste « Prix pros » ; `null` : pas de prix pro, les pros paient le prix particulier. */
+  readonly proPriceCents: number | null;
   /** Stock disponible ; `null` si le stock n'est pas suivi. */
   readonly available: number | null;
   readonly imageUrl: string | null;

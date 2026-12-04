@@ -4,7 +4,8 @@
   assets/bp-cart-page.js le rend instantané.
   Les vins se vendent par cartons de 6 bouteilles : si une ligne n’est pas un carton complet, un message le dit
   et « Commander » reste bloqué (Shopify n’impose pas cette règle sur l’abonnement Basic : elle vit dans le thème).
-  Client pro : deux choix clairs. « Payer par carte maintenant : −2 % » applique le code CARTE2 (réservé aux pros, voir
+  Client pro : ses prix sont déjà les prix pros (liste « Prix pros » de Shopify, voir snippets/bp-price.liquid).
+  Deux choix clairs : « Payer par carte maintenant : −2 % » applique le code CARTE2 (réservé aux pros, voir
   README) puis ouvre le paiement ; « Commander sur facture » ouvre le paiement normal, sans ce rabais.
 {%- endcomment -%}
 {{ 'bp-cart-page.css' | asset_url | stylesheet_tag }}
@@ -29,7 +30,7 @@
   endif
   assign post_cents = section.settings.post_price | default: 20 | times: 100
   assign is_pro_buyer = false
-  # Choix pro (facture, rabais carte) seulement quand la boutique pro est ouverte (réglage du thème « Afficher les prix pro »).
+  # Choix pro (facture, rabais carte) seulement si le réglage du thème « Proposer aux pros le rabais carte » est coché.
   if is_pro_customer and settings.bp_prix_pro
     assign is_pro_buyer = true
   endif
@@ -80,7 +81,7 @@
           -%}
           <dl class="bp-ui bp-cart__savings">
             <div class="bp-cart__savings-row">
-              <dt>Prix public</dt>
+              <dt>Avant rabais</dt>
               <dd>{{ cart.original_total_price | money | replace: "'", '’' }}</dd>
             </div>
             <div class="bp-cart__savings-row bp-pro-badge">

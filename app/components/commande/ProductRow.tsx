@@ -42,7 +42,7 @@ function ProductRowView({ product, quantity, audience, onSet, onAdd }: ProductRo
           {product.imageUrl === null ? null : <s-thumbnail src={product.imageUrl} alt={product.imageAlt} size="small" />}
           <s-stack direction="block" gap="small-500">
             <s-text type="strong">{label}</s-text>
-            <s-text>{winePriceText(product.priceCents, audience)}</s-text>
+            <s-text>{winePriceText(product, audience)}</s-text>
             <StockLine available={product.available} />
           </s-stack>
         </s-grid>

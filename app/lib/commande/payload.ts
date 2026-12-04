@@ -21,7 +21,7 @@ type PurchasingEntityInput =
 
 export interface DraftOrderInput {
   readonly purchasingEntity: PurchasingEntityInput;
-  /** Applique les remises automatiques de la boutique (ex. « Prix pro »), comme sur le site. */
+  /** Applique les remises automatiques de la boutique (ex. « Livraison offerte dès 4 cartons »), comme sur le site. */
   readonly acceptAutomaticDiscounts: boolean;
   readonly lineItems: readonly { readonly variantId: string; readonly quantity: number }[];
   readonly shippingAddress?: ShippingAddress;
@@ -103,7 +103,7 @@ export function buildDraftOrderInput(
 
 /**
  * Entrée de `draftOrderCalculate` : les prix que Shopify appliquera à ce client
- * (catalogue B2B de l'entreprise, remise pro automatique…).
+ * (prix pros de l'entreprise, remises automatiques…).
  */
 export function buildCalculationInput(
   customerId: CustomerGid,

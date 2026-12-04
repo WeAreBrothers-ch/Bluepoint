@@ -117,7 +117,7 @@ export interface PriceCalculationInput {
   readonly lines: readonly PhoneOrderLine[];
 }
 
-/** Demande des prix de ce client (catalogue B2B de l'entreprise, remise pro automatique…). */
+/** Demande des prix de ce client (prix pros de l'entreprise, remises automatiques…). */
 export function parsePriceCalculation(raw: unknown): PriceCalculationInput | null {
   const result = calculationSchema.safeParse(raw);
   return result.success ? result.data : null;

@@ -24,6 +24,12 @@
             "text": "Un e-mail vous prévient dès que votre compte est validé"
           }
         },
+        "prix": {
+          "type": "condition",
+          "settings": {
+            "text": "Vos prix pros, partout sur le site une fois connecté"
+          }
+        },
         "cartons": {
           "type": "condition",
           "settings": {
@@ -40,11 +46,12 @@
       "block_order": [
         "etude",
         "email",
+        "prix",
         "cartons",
         "facture"
       ],
       "settings": {
-        "welcome_text": "Votre compte pro est validé. Nous vous écrirons dès l’ouverture de la boutique professionnelle."
+        "welcome_text": "Votre compte pro est validé : connecté, vous voyez vos prix pros partout sur le site. Payez sur facture à 30 jours, ou par carte avec 2 % de rabais."
       }
     }
   },

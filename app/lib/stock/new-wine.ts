@@ -1,7 +1,7 @@
 import { formatChf } from "../format/money";
 import { BOTTLE_SIZES_CL, DEFAULT_BOTTLE_CL, parseBottleSize, plain, sizeTagValue, TAG_PREFIXES, WINE_COUNTRIES } from "../litres/wine-info";
 import { CARTON_SIZE } from "../commande/types";
-import { publicCentsFromPro } from "../prix/pro";
+import { pricePairProblem } from "../prix/pro";
 import { cartonsText, MAX_CARTONS } from "./stock";
 
 /**
@@ -12,7 +12,7 @@ import { cartonsText, MAX_CARTONS } from "./stock";
 export const WINE_TYPES = ["Rouge", "Blanc", "Rosé", "Champagne", "Effervescent", "Spiritueux", "Autre"] as const;
 export type WineType = (typeof WINE_TYPES)[number];
 
-export const NEW_WINE_FIELDS = ["title", "vendor", "type", "country", "size", "vintage", "appellation", "region", "price", "quantity"] as const;
+export const NEW_WINE_FIELDS = ["title", "vendor", "type", "country", "size", "vintage", "appellation", "region", "proPrice", "price", "quantity"] as const;
 export type NewWineField = (typeof NEW_WINE_FIELDS)[number];
 
 export type NewWineValues = Readonly<Record<NewWineField, string>>;
@@ -27,6 +27,7 @@ export const EMPTY_NEW_WINE: NewWineValues = {
   vintage: "",
   appellation: "",
   region: "",
+  proPrice: "",
   price: "",
   quantity: "0",
 };
@@ -53,7 +54,10 @@ export interface NewWineInput {
   readonly tags: readonly string[];
   /** Ce qui a été écrit dans le formulaire, pour le réafficher si Shopify refuse. */
   readonly values: NewWineValues;
+  /** Prix particulier : le prix de la bouteille dans Shopify. */
   readonly priceCents: number;
+  /** Prix pro : prix fixe de la liste « Prix pros ». */
+  readonly proPriceCents: number;
   readonly quantity: number;
 }
 
@@ -74,6 +78,20 @@ export function parsePrice(raw: string): number | null {
   if (match === null) return null;
   const [, francs = "0", decimals = ""] = match;
   return Number(francs) * 100 + Number(decimals.padEnd(2, "0"));
+}
+
+/** Lit un prix du formulaire ; note l'erreur dans `errors` et renvoie `null` s'il est absent, nul ou trop élevé. */
+function checkedPrice(raw: string, who: "pro" | "particulier", errors: NewWineErrors, field: "proPrice" | "price"): number | null {
+  const cents = parsePrice(raw);
+  if (cents === null || cents <= 0) {
+    errors[field] = `Écrivez le prix ${who} d’une bouteille, par exemple ${who === "pro" ? "25.50" : "29.50"}.`;
+    return null;
+  }
+  if (cents > MAX_PRICE_CENTS) {
+    errors[field] = "Ce prix semble trop élevé.";
+    return null;
+  }
+  return cents;
 }
 
 function text(form: FormData, field: NewWineField): string {
@@ -99,6 +117,7 @@ export function parseNewWine(form: FormData): ParsedNewWine {
     vintage: text(form, "vintage"),
     appellation: text(form, "appellation"),
     region: text(form, "region"),
+    proPrice: text(form, "proPrice"),
     price: text(form, "price"),
     quantity: text(form, "quantity") || "0",
   };
@@ -116,14 +135,15 @@ export function parseNewWine(form: FormData): ParsedNewWine {
   if (values.vintage !== "" && !/^\d{4}$/.test(values.vintage)) errors.vintage = "L’année s’écrit avec quatre chiffres, par exemple 2022.";
   if (values.appellation.length > 80) errors.appellation = "Ce nom est trop long (80 lettres au plus).";
   if (values.region.length > 80) errors.region = "Ce nom est trop long (80 lettres au plus).";
-  const priceCents = parsePrice(values.price);
-  if (priceCents === null || priceCents <= 0) errors.price = "Écrivez le prix pro d’une bouteille, par exemple 25.50.";
-  else if (priceCents > MAX_PRICE_CENTS) errors.price = "Ce prix semble trop élevé.";
+  const proPriceCents = checkedPrice(values.proPrice, "pro", errors, "proPrice");
+  const priceCents = checkedPrice(values.price, "particulier", errors, "price");
+  const pairProblem = proPriceCents === null || priceCents === null ? null : pricePairProblem(proPriceCents, priceCents);
+  if (pairProblem !== null) errors.proPrice = pairProblem;
   // Le formulaire demande des cartons de 6 ; Shopify compte des bouteilles.
   const cartonCount = /^\d{1,6}$/.test(values.quantity) ? Number(values.quantity) : null;
   if (cartonCount === null || cartonCount > MAX_CARTONS) errors.quantity = "Écrivez le nombre de cartons (0 s’il n’y en a pas encore).";
   const quantity = cartonCount === null ? null : cartonCount * CARTON_SIZE;
-  if (Object.keys(errors).length > 0 || priceCents === null || quantity === null) return { ok: false, values, errors };
+  if (Object.keys(errors).length > 0 || priceCents === null || proPriceCents === null || quantity === null) return { ok: false, values, errors };
   const productType = isOther ? null : champagne ? "Effervescent" : values.type;
   const appellation = champagne ? "Champagne" : values.appellation;
   const tags = [
@@ -143,6 +163,7 @@ export function parseNewWine(form: FormData): ParsedNewWine {
       tags,
       values: { ...values, country, vintage: values.vintage, appellation },
       priceCents,
+      proPriceCents,
       quantity,
     },
   };
@@ -153,12 +174,12 @@ export function shopifyPrice(cents: number): string {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
 }
 
-/** Ex. « Le vin « Chasselas 2025 » est créé, à CHF 18.00, avec 24 bouteilles en cave. » */
-export function createdMessage(input: Pick<NewWineInput, "title" | "priceCents" | "quantity">, published: boolean): string {
+/** Ex. « Le vin « Chasselas 2025 » est créé (prix pro CHF 15.65, particuliers CHF 18.00), avec 4 cartons en cave. » */
+export function createdMessage(input: Pick<NewWineInput, "title" | "priceCents" | "proPriceCents" | "quantity">, published: boolean): string {
   const stock = input.quantity === 0 ? "sans carton en cave pour l’instant" : `avec ${cartonsText(input.quantity)} en cave`;
   const where = published
     ? "Il est en vente sur le site et dans « Prendre une commande »."
     : "Il est dans « Prendre une commande », mais pas encore visible sur le site.";
-  const prices = `prix pro ${formatChf(input.priceCents)}, particuliers ${formatChf(publicCentsFromPro(input.priceCents))}`;
+  const prices = `prix pro ${formatChf(input.proPriceCents)}, particuliers ${formatChf(input.priceCents)}`;
   return `Le vin « ${input.title} » est créé (${prices}), ${stock}. ${where}`;
 }

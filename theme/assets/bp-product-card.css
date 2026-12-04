@@ -58,12 +58,6 @@
   white-space: nowrap;
 }
 
-.bp-card__price .bp-price__was {
-  margin-right: 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
-
 /* Au milieu : la bouteille sur son panneau en dégradé (bp-packshot.css), alignée d'une carte à l'autre quel que soit le nom. */
 .bp-card__visual-link {
   position: relative;

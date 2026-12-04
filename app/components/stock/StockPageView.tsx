@@ -76,6 +76,7 @@ export function StockPageView({ data }: { readonly data: StockPageData }) {
       {created === null ? null : <s-banner tone="success" heading={created} />}
       {statusResult === undefined ? null : <s-banner tone={statusResult.ok ? "success" : "critical"} heading={statusResult.message} />}
       {data.loadError === null ? null : <s-banner tone="critical" heading={data.loadError} />}
+      {data.loadError === null && data.proPricesWarning !== null ? <s-banner tone="warning" heading={data.proPricesWarning} /> : null}
       {data.loadError === null && data.items.length === 0 ? (
         <EmptyState heading="Aucun vin pour l’instant">Ajoutez votre premier vin avec « Nouveau vin », en haut de la page.</EmptyState>
       ) : null}
@@ -100,6 +101,7 @@ export function StockPageView({ data }: { readonly data: StockPageData }) {
               item={item}
               canEdit={data.canEdit}
               canPhoto={data.canCreateWines}
+              proPricesKnown={data.proPricesWarning === null}
               {...(data.canCreateWines ? { onRetire: retire } : {})}
               retiring={retiring === item.productId}
             />

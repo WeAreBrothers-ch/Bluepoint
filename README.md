@@ -142,8 +142,9 @@ Règle du caviste : **2 % de rabais en plus du prix pro, seulement si le client 
 commande sur le site.** Un paiement plus tard (facture à 30 jours, virement, espèces, TWINT…) n’y donne pas droit.
 
 - **Dans Shopify** : code de réduction `CARTE2` (« Paiement par carte −2 % (pros) »), −2 % sur la commande, réservé au
-  segment « Clients pro » ; la remise automatique « Prix pro −15 % » et ce code se cumulent (les deux sont réglés
-  pour se combiner). Valeurs et code dans `app/lib/rabais/carte.ts`.
+  marché « Pros » (les comptes d'entreprise) depuis le 04/12/2026 ; il s'ajoute aux prix pros. Valeurs et code dans
+  `app/lib/rabais/carte.ts`. Le panier ne le propose que si le réglage du thème « Proposer aux pros le rabais carte »
+  (`bp_prix_pro`) est coché.
 - **Sur le site** : sur la page panier, un client pro voit deux choix : « Payer par carte maintenant : −2 % »
   (le lien `/discount/CARTE2?redirect=/checkout` applique le code puis ouvre le paiement) et « Commander sur facture
   (30 jours) » sans rabais. Le bandeau de l’extension `rabais-pros` et la page « Espace pro » l’annoncent aussi.
@@ -152,13 +153,25 @@ commande sur le site.** Un paiement plus tard (facture à 30 jours, virement, es
 
 ## Prix pro et prix particulier
 
-Règle de BluePoint : **le prix écrit dans l’app (Stock, Nouveau vin) est le prix pro ; les particuliers paient 15 % de plus.**
-Shopify n’a qu’un prix par bouteille : l’app y enregistre le prix particulier (prix pro × 1,15, au centime) et affiche les deux
-(`app/lib/prix/pro.ts`). Les clients marqués « pro » ont la remise automatique Shopify « Prix pro » de **13,04 %**
-(1 − 1/1,15 ≈ 13,0435 %, que Shopify arrondit à 13,04 %), qui ramène au prix pro (une remise de 15 % ferait payer le pro moins
-que son prix). À cause de cet arrondi de Shopify, le pro paie au plus 0,005 % de plus que son prix : 2 centimes sur 12 bouteilles
-à 45.–, environ 1 franc sur une palette de 600. Pour un prix pro dont le centime ne tombe pas juste × 1,15 (ex. 12.35), l’arrondi
-du prix particulier ajoute au plus ½ centime d’écart par bouteille. Le thème calcule le prix pro affiché en divisant le prix par 1,15 (`snippets/bp-price.liquid`).
+Règle de BluePoint (depuis le 04/12/2026) : **chaque vin a deux prix, choisis dans l'app (Stock › « Modifier les prix »,
+Nouveau vin) ; aucun n'est calculé à partir de l'autre.**
+
+- **Prix particulier** : le prix de la bouteille dans Shopify (celui que voient les visiteurs).
+- **Prix pro** : un prix fixe de la liste de prix « Prix pros », rattachée au catalogue « Prix pros » du marché B2B « Pros »
+  (condition : toutes les entreprises ; prix TVA comprise). Shopify l'applique tout seul aux clients rattachés à une
+  entreprise : sur le site une fois connectés, au paiement, et dans « Prendre une commande » (la commande passe par
+  l'entreprise du client, `purchasingEntity`). Ouvert à l'abonnement Basic depuis avril 2026 (pas d'attribution directe
+  d'un catalogue à une entreprise, réservée à Plus : le catalogue passe par le marché).
+- **App** : `app/lib/prix/pro-list(.server).ts` trouve la liste (par son marché d'entreprises actif, pas par son nom),
+  lit les prix fixes et les écrit (`priceListFixedPricesAdd`, droits `read_products` / `write_products`). « Modifier les
+  prix » vérifie les deux prix (le prix pro ne peut pas dépasser le prix particulier) et la présence de la liste avant
+  d'écrire quoi que ce soit. Le prix particulier est proposé à prix pro + 15 % (`app/lib/prix/pro.ts`), jamais imposé.
+- **Vin sans prix pro** : les pros paient le prix particulier (la liste a un ajustement de 0 %) ; Stock l'affiche.
+- **Thème** : `snippets/bp-price.liquid` affiche le prix que Shopify donne au visiteur, en bleu avec « Prix pro » pour un
+  compte d'entreprise (`customer.b2b?`) ; il ne calcule plus rien.
+- **Mise en place (04/12/2026)** : prix pros de départ = prix particulier ÷ 1,15 au centime (ex. 42.– → 36.52), à corriger
+  vin par vin. Les anciennes remises « Prix pro » (13,04 %, segment « Clients pro ») sont expirées et **ne doivent pas être
+  réactivées** : elles s'ajouteraient aux prix pros.
 
 ## Factures des particuliers dans AbaNinja (comptabilité)
 
@@ -310,11 +323,11 @@ Shopify. Le workflow GitHub **« Configuration Shopify »** le fait (`.github/wo
 - **Conditions de paiement (bon de commande)** : les autorisations `read_payment_terms,write_payment_terms`
   sont déclarées dans `shopify.app.toml` (à recopier dans `SCOPES`). Si l’offre Shopify ne les
   permet pas, les commandes « bon de commande » restent en commande provisoire, à terminer dans Shopify.
-- **B2B** : sur l’abonnement Basic, les entreprises et leurs conditions de paiement fonctionnent, mais
-  pas les catalogues attribués aux entreprises (refus `UNPERMITTED_ENTITLEMENTS_DIRECT_CATALOG_ASSIGNMENT`).
-  Les prix pros passent donc par la remise automatique « Prix pro -15 % » (segment « Clients pro »,
-  étiquette `pro`) : elle s’applique au panier et au paiement, et aux commandes par téléphone
-  (`acceptAutomaticDiscounts`), une seule fois, entreprise ou non.
+- **B2B** : sur l’abonnement Basic, les entreprises, leurs conditions de paiement et un catalogue rattaché à un
+  marché d'entreprises fonctionnent ; l'attribution directe d'un catalogue à une entreprise reste refusée
+  (`UNPERMITTED_ENTITLEMENTS_DIRECT_CATALOG_ASSIGNMENT`). Les prix pros passent par le marché « Pros » et sa liste
+  « Prix pros » (voir « Prix pro et prix particulier ») : seul un client rattaché à une entreprise les reçoit,
+  l'étiquette `pro` seule ne suffit pas.
 - **Attributs de panier écrits par le thème** : de préférence lisibles, car ils s’affichent tels quels
   dans « Détails supplémentaires » : dates `03.11.2026`, mode `Livraison BluePoint`,
   `Envoi par la Poste` ou `Retrait au dépôt` (les codes `livraison` / `poste` / `retrait` restent acceptés).

@@ -1,30 +1,28 @@
 import { formatChf } from "../format/money";
 
 /**
- * La règle des prix de BluePoint : le prix écrit dans l'app est le PRIX PRO. Les particuliers paient 15 % de plus.
- *
- * Shopify ne connaît qu'un prix par bouteille : on y enregistre le prix particulier (prix pro + 15 %).
- * Les clients marqués « pro » ont la remise automatique « Prix pro », réglée pour retomber exactement
- * sur le prix pro : 1 − 1/1,15 ≈ 13,04 % (et non 15 %, qui ferait payer le pro moins que son prix).
+ * La règle des prix de BluePoint : chaque vin a DEUX prix, choisis par Eliott dans l'app (Stock, Nouveau vin).
+ * - le prix particulier est le prix de la bouteille dans Shopify ;
+ * - le prix pro est un prix fixe de la liste de prix « Prix pros » (catalogue du marché B2B « Pros »),
+ *   que Shopify applique tout seul aux entreprises : sur le site, au paiement et dans « Prendre une commande ».
+ * Aucun prix n'est calculé à partir de l'autre : les +15 % servent seulement à PROPOSER un prix particulier.
  */
 
-/** +15 % pour les particuliers. */
-export const PUBLIC_MARKUP_PERCENT = 15;
+/** Écart habituel entre les deux prix : sert à proposer un prix particulier, jamais à le calculer d'office. */
+export const SUGGESTED_MARKUP_PERCENT = 15;
 
-/** Remise des pros sur le prix particulier, en fraction (≈ 0,1304) : ramène exactement au prix pro. */
-export const PRO_DISCOUNT_FRACTION = 1 - 100 / (100 + PUBLIC_MARKUP_PERCENT);
-
-/** Prix pro → prix particulier enregistré dans Shopify (au centime). 45.00 → 51.75. */
-export function publicCentsFromPro(proCents: number): number {
-  return Math.round((proCents * (100 + PUBLIC_MARKUP_PERCENT)) / 100);
+/** Prix particulier proposé pour un prix pro (au centime) : 45.00 → 51.75. */
+export function suggestedPublicCents(proCents: number): number {
+  return Math.round((proCents * (100 + SUGGESTED_MARKUP_PERCENT)) / 100);
 }
 
-/** Prix particulier de Shopify → prix pro affiché dans l'app (au centime). 51.75 → 45.00. */
-export function proCentsFromPublic(publicCents: number): number {
-  return Math.round((publicCents * 100) / (100 + PUBLIC_MARKUP_PERCENT));
+/** « Prix pro CHF 45.00 · particuliers CHF 51.75 » ; sans prix pro, ce que paient les pros. */
+export function priceLine(publicCents: number, proCents: number | null): string {
+  if (proCents === null) return `Particuliers ${formatChf(publicCents)} · pas de prix pro : les pros paient ce prix`;
+  return `Prix pro ${formatChf(proCents)} · particuliers ${formatChf(publicCents)}`;
 }
 
-/** « Prix pro CHF 45.00 · particuliers CHF 51.75 ». */
-export function priceLine(publicCents: number): string {
-  return `Prix pro ${formatChf(proCentsFromPublic(publicCents))} · particuliers ${formatChf(publicCents)}`;
+/** Un prix pro plus cher que le prix particulier est presque toujours une faute de frappe. `null` si tout va bien. */
+export function pricePairProblem(proCents: number, publicCents: number): string | null {
+  return proCents > publicCents ? "Le prix pro est plus cher que le prix particulier. Vérifiez les deux prix." : null;
 }
