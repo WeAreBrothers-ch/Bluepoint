@@ -1,6 +1,7 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { frenchTypography } from "../abaninja/trial-typography";
+import { SALE } from "../abaninja/vente-conversion.test-support";
 import { orderNode } from "../agenda/fixtures";
 import { success } from "../core/result";
 import type { OrderDetailNode } from "./detail";
@@ -19,7 +20,7 @@ vi.mock("../agenda/payment-terms.server", () => ({ loadPaymentTerms: vi.fn(async
 vi.mock("../factures/repository.server", () => ({ findInvoiceByOrder: deps.findInvoiceByOrder, listInvoices: vi.fn(async () => []) }));
 vi.mock("../factures/shortcuts.server", () => ({ channelsByCustomer: vi.fn(() => new Map()), invoiceShortcuts: vi.fn(() => null) }));
 vi.mock("../reglages/settings.server", () => ({ loadCompleteSettings: vi.fn(async () => null) }));
-vi.mock("../abaninja/vente-repository.server", () => ({ findSale: deps.findSale }));
+vi.mock("../abaninja/vente-repository.server", () => ({ DIRECT_INVOICE_NOTE_STATE: "sans_bon", findSale: deps.findSale }));
 vi.mock("../shopify/access.server", () => ({ grantedScopes: vi.fn(async () => null) }));
 vi.mock("../commande/reads.server", () => ({ loadCatalog: vi.fn(async () => success({ products: [], truncated: false })) }));
 vi.mock("./change.server", () => ({ ORDER_EDIT_SCOPE: "write_order_edits" }));
@@ -70,5 +71,34 @@ describe("fiche commande : le bouton du bon de livraison", () => {
 
   it("commande déjà livrée : pas de bouton, et la raison", async () => {
     expect(await saleNoteOf(testOrder({ fulfillments: [DELIVERED] }))).toEqual(TOO_LATE);
+  });
+});
+
+describe("fiche commande : la facture payée d'un particulier dans AbaNinja", () => {
+  async function pageOf(order: OrderDetailNode) {
+    deps.runAdminGraphql.mockResolvedValue(success({ order }));
+    return loadOrderPage(ADMIN, SHOP, "1039", NOW);
+  }
+
+  const paidPrivate = (): OrderDetailNode => testOrder({ ...orderNode({ displayFinancialStatus: "PAID" }), tags: [] });
+
+  it("commande payée d'un particulier, pas encore facturée dans AbaNinja : le bouton", async () => {
+    const page = await pageOf(paidPrivate());
+    expect(page.privateInvoice).toMatchObject({ canAct: true });
+    expect(page.saleNote).toBeNull();
+  });
+
+  it("pas pour une commande d'essai, d'un pro ou pas encore payée", async () => {
+    expect((await pageOf(testOrder({ displayFinancialStatus: "PAID" }))).privateInvoice).toBeNull();
+    const pro = paidPrivate();
+    expect((await pageOf({ ...pro, customer: pro.customer === null ? null : { ...pro.customer, tags: ["pro"] } })).privateInvoice).toBeNull();
+    expect((await pageOf({ ...paidPrivate(), displayFinancialStatus: "PENDING" })).privateInvoice).toBeNull();
+  });
+
+  it("facture faite : son état, et aucun bandeau de bon de livraison", async () => {
+    deps.findSale.mockResolvedValue(success({ ...SALE, isTest: false, noteState: "sans_bon", invoiceState: "creee", invoiceNumber: "R02300", paymentState: "inscrit" }));
+    const page = await pageOf(paidPrivate());
+    expect(page.privateInvoice).toMatchObject({ tone: "success", canAct: false });
+    expect(page.saleNote).toBeNull();
   });
 });

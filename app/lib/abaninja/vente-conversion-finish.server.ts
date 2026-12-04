@@ -43,6 +43,8 @@ export interface SaleConversionRequest {
 }
 
 export type SaleOutcome = Result<SaleInvoiceDocument, SaleInvoiceError>;
+/** Un arrêt, écrit pour Eliott. */
+type SaleFailure = Result<never, SaleInvoiceError>;
 
 export interface SaleReceiver {
   readonly addressUuid: string;
@@ -63,7 +65,7 @@ function incomplete(label: string, what: string, error: AbaNinjaError): SaleOutc
   return failure(new SaleInvoiceError("refusee", `La facture ${label} est faite dans AbaNinja, mais l’app n’a pas pu la compléter (${what}).`, [error.message, RETRY_HINT]));
 }
 
-function paymentToCheck(label: string): SaleOutcome {
+function paymentToCheck(label: string): SaleFailure {
   return failure(
     new SaleInvoiceError("incertaine", `La facture ${label} est faite dans AbaNinja, mais son paiement n’est pas sûr d’y être inscrit.`, [
       "Regardez le paiement de cette facture dans AbaNinja et inscrivez-le à la main s’il manque, avant de l’envoyer.",
@@ -76,19 +78,21 @@ interface MadeInvoice {
   readonly label: string;
   /** AbaNinja la dit déjà payée (paiement inscrit à la main, ou par un essai précédent). */
   readonly alreadyPaid: boolean;
+  /** Le bouton qui reprend la facture, après « puis » (par défaut : touchez « Faire la facture »). */
+  readonly retryHint?: string;
 }
 
-function paymentRefused(label: string, error: AbaNinjaError): SaleOutcome {
+function paymentRefused(label: string, error: AbaNinjaError, retryHint: string): SaleFailure {
   return failure(
     new SaleInvoiceError("refusee", `AbaNinja a refusé d’inscrire le paiement de la facture ${label}.`, [
       error.message,
-      "Inscrivez le paiement à la main dans AbaNinja, puis touchez « Faire la facture » : l’app verra que la facture est payée.",
+      `Inscrivez le paiement à la main dans AbaNinja, puis ${retryHint} : l’app verra que la facture est payée.`,
     ]),
   );
 }
 
-async function sendPayment(config: AbaNinjaConfig, request: SaleConversionRequest, payment: SalePayment, invoice: MadeInvoice, options: CallOptions): Promise<SaleOutcome | null> {
-  const { orderId } = request.sale;
+async function sendPayment(config: AbaNinjaConfig, sale: AbaNinjaSale, payment: SalePayment, invoice: MadeInvoice, options: CallOptions): Promise<SaleFailure | null> {
+  const { orderId } = sale;
   const recorded = await recordPayment(config, { documentUuid: invoice.uuid, ...payment }, options);
   if (recorded.ok) {
     await remember(markPayment(orderId, "inscrit"), "paiement inscrit mais non noté", orderId);
@@ -96,12 +100,17 @@ async function sendPayment(config: AbaNinjaConfig, request: SaleConversionReques
   }
   if (classifyCreateFailure(recorded.error) !== "refusee") return paymentToCheck(invoice.label);
   await remember(releasePayment(orderId), "paiement refusé, réservation non rendue", orderId);
-  return paymentRefused(invoice.label, recorded.error);
+  return paymentRefused(invoice.label, recorded.error, invoice.retryHint ?? "touchez « Faire la facture »");
 }
 
-/** Inscrit le paiement reçu, une seule fois ; null si la facture peut continuer. */
-async function settlePayment(config: AbaNinjaConfig, request: SaleConversionRequest, invoice: MadeInvoice, options: CallOptions): Promise<SaleOutcome | null> {
-  const { sale, payment } = request;
+/** Inscrit le paiement reçu, une seule fois (réservé en base avant l'envoi) ; null si la facture peut continuer. */
+export async function settleSalePayment(
+  config: AbaNinjaConfig,
+  sale: AbaNinjaSale,
+  payment: SalePayment | null,
+  invoice: MadeInvoice,
+  options: CallOptions,
+): Promise<SaleFailure | null> {
   if (payment === null || sale.paymentState === "inscrit") return null;
   if (invoice.alreadyPaid) {
     await remember(markPayment(sale.orderId, "inscrit"), "facture déjà payée, non notée", sale.orderId);
@@ -113,7 +122,7 @@ async function settlePayment(config: AbaNinjaConfig, request: SaleConversionRequ
   if (!claimed.value) {
     return failure(new SaleInvoiceError("incertaine", `Le paiement de la facture ${invoice.label} est déjà en train d’être inscrit.`, ["Attendez une minute, puis rechargez la page."]));
   }
-  return sendPayment(config, request, payment, invoice, options);
+  return sendPayment(config, sale, payment, invoice, options);
 }
 
 async function pdfOf(config: AbaNinjaConfig, invoiceUuid: string, input: AbaNinjaInvoiceInput, paid: boolean, label: string, options: CallOptions) {
@@ -154,7 +163,7 @@ export async function finishSaleInvoice(config: AbaNinjaConfig, request: SaleCon
   const number = (read.ok ? read.value.systemInvoiceNumber : null) ?? sale.invoiceNumber;
   const label = number ?? sale.reference;
   const alreadyPaid = read.ok && interpretInvoiceStatus(read.value, todayInZurich(new Date())) === "payee";
-  const unpaid = await settlePayment(config, request, { uuid: invoiceUuid, label, alreadyPaid }, options);
+  const unpaid = await settleSalePayment(config, sale, request.payment, { uuid: invoiceUuid, label, alreadyPaid }, options);
   if (unpaid !== null) return unpaid;
   await remember(markInvoice(sale.orderId, { state: "creee", invoiceUuid, invoiceNumber: number }), "numéro non noté", sale.orderId);
   const pdf = await pdfOf(config, invoiceUuid, input, request.payment !== null, label, options);

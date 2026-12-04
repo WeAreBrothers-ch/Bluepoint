@@ -2,9 +2,11 @@ import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { swissIsoDate } from "../agenda/dates";
 import { loadPaymentTerms } from "../agenda/payment-terms.server";
 import type { InvoiceRef } from "../agenda/types";
+import { privateInvoiceView, type PrivateInvoiceView } from "../abaninja/prive-facture-view";
+import { privateInvoiceSkip } from "../abaninja/prive-plan";
 import { tooLateForNote } from "../abaninja/vente-bon-plan";
 import { saleNoteView, type SaleNoteOrder, type SaleNoteView } from "../abaninja/vente-bon-view";
-import { findSale, type AbaNinjaSale } from "../abaninja/vente-repository.server";
+import { DIRECT_INVOICE_NOTE_STATE, findSale, type AbaNinjaSale } from "../abaninja/vente-repository.server";
 import { logError } from "../core/logger.server";
 import type { Result } from "../core/result";
 import { isTestOrder } from "../factures/abaninja-lines";
@@ -36,6 +38,8 @@ export interface OrderPageData {
   readonly invoice: InvoiceRef | null;
   /** Bon de livraison AbaNinja (commandes d'essai pour l'instant) ; null si la commande n'en a pas besoin. */
   readonly saleNote: SaleNoteView | null;
+  /** Facture payée d'un particulier dans AbaNinja (comptabilité) ; null si la commande n'en a pas besoin. */
+  readonly privateInvoice: PrivateInvoiceView | null;
   readonly today: IsoDate;
   /** Message simple si la commande n'a pas pu être lue. */
   readonly problem: string | null;
@@ -43,7 +47,7 @@ export interface OrderPageData {
 
 export async function loadOrderPage(admin: AdminApiContext, shop: string, numericId: string, now: Date): Promise<OrderPageData> {
   const today = swissIsoDate(now);
-  const base = { today, change: null, saleNote: null };
+  const base = { today, change: null, saleNote: null, privateInvoice: null };
   if (!/^\d+$/.test(numericId)) return { ...base, detail: null, invoice: null, problem: "Cette commande n’existe pas." };
   const orderId = `gid://shopify/Order/${numericId}`;
   const result = await runAdminGraphql<{ readonly order: OrderDetailNode | null }>(admin, ORDER_DETAIL_QUERY, { id: orderId });
@@ -65,6 +69,7 @@ export async function loadOrderPage(admin: AdminApiContext, shop: string, numeri
     tooLate: tooLateForNote({ hasInvoice: stored !== null, fulfillments: node.fulfillments }),
   };
   const saleNote = saleNoteOf(sale, orderId, order, now);
+  const privateInvoice = privateInvoiceOf(sale, node, now);
   const detail = toOrderDetail(node, terms.get(orderId) ?? null, today);
   if (detail === null) return { ...base, detail: null, invoice: null, problem: "Cette commande a été annulée : rien à livrer." };
   const invoice =
@@ -77,14 +82,32 @@ export async function loadOrderPage(admin: AdminApiContext, shop: string, numeri
     fulfillmentStatus: node.displayFulfillmentStatus,
     hasInvoice: stored !== null,
   });
-  return { ...base, detail, invoice, saleNote, problem: null, change: await changeData(admin, rules) };
+  return { ...base, detail, invoice, saleNote, privateInvoice, problem: null, change: await changeData(admin, rules) };
+}
+
+function isDirectInvoice(sale: AbaNinjaSale | null): boolean {
+  return sale?.noteState === DIRECT_INVOICE_NOTE_STATE;
 }
 
 /** L'état du bon AbaNinja ; une base injoignable n'empêche pas d'afficher la commande. */
 function saleNoteOf(sale: Result<AbaNinjaSale | null, Error>, orderId: string, order: SaleNoteOrder, now: Date): SaleNoteView | null {
-  if (sale.ok) return saleNoteView(sale.value, order, now);
+  if (sale.ok) return isDirectInvoice(sale.value) ? null : saleNoteView(sale.value, order, now);
   logError("État du bon de livraison illisible", sale.error, { orderId });
   return null;
+}
+
+/** La facture payée d'un particulier dans AbaNinja (base illisible : rien, le bon l'a déjà journalisé). */
+function privateInvoiceOf(sale: Result<AbaNinjaSale | null, Error>, node: OrderDetailNode, now: Date): PrivateInvoiceView | null {
+  if (!sale.ok) return null;
+  const row = sale.value;
+  if (row !== null && !isDirectInvoice(row)) return null;
+  const facts = {
+    orderTags: node.tags ?? [],
+    customerTags: node.customer?.tags ?? [],
+    purchasingEntityType: node.purchasingEntity?.__typename ?? null,
+    financialStatus: node.displayFinancialStatus,
+  };
+  return privateInvoiceView(row, privateInvoiceSkip(facts) === null, now);
 }
 
 /** Pour modifier les vins : l'autorisation « modifier les commandes » et la liste des vins en vente. */

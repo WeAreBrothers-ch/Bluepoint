@@ -67,6 +67,31 @@ export function claimSale(input: SaleClaim): Promise<Result<{ readonly sale: Aba
   });
 }
 
+/** État du « bon » d'une vente facturée directement, sans bon de livraison (facture payée d'un particulier). */
+export const DIRECT_INVOICE_NOTE_STATE = "sans_bon";
+
+/**
+ * Facture directe : prend la ligne de la commande et réserve sa facture d'un coup, ou reprend une ligne dont la
+ * facture a été refusée (rien dans AbaNinja). claimed:false : la facture est déjà faite, en cours ou à vérifier.
+ */
+export function claimDirectInvoice(input: SaleClaim): Promise<Result<{ readonly sale: AbaNinjaSale; readonly claimed: boolean }, Error>> {
+  return guarded(async () => {
+    try {
+      const sale = await prisma.abaNinjaSale.create({ data: { ...input, noteState: DIRECT_INVOICE_NOTE_STATE, invoiceState: "en_cours" } });
+      return { sale, claimed: true };
+    } catch (thrown) {
+      if (!isUniqueViolation(thrown)) throw thrown;
+      const { count } = await prisma.abaNinjaSale.updateMany({
+        where: { orderId: input.orderId, shop: input.shop, noteState: DIRECT_INVOICE_NOTE_STATE, invoiceState: null },
+        data: { invoiceState: "en_cours" },
+      });
+      const existing = await prisma.abaNinjaSale.findUnique({ where: { orderId: input.orderId } });
+      if (existing === null) throw new Error("Référence de facture déjà prise par une autre commande");
+      return { sale: existing, claimed: count === 1 };
+    }
+  });
+}
+
 export function findSale(orderId: string): Promise<Result<AbaNinjaSale | null, Error>> {
   return guarded(() => prisma.abaNinjaSale.findUnique({ where: { orderId } }));
 }

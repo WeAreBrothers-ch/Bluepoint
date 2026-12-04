@@ -160,6 +160,24 @@ que son prix). À cause de cet arrondi de Shopify, le pro paie au plus 0,005 % d
 à 45.–, environ 1 franc sur une palette de 600. Pour un prix pro dont le centime ne tombe pas juste × 1,15 (ex. 12.35), l’arrondi
 du prix particulier ajoute au plus ½ centime d’écart par bouteille. Le thème calcule le prix pro affiché en divisant le prix par 1,15 (`snippets/bp-price.liquid`).
 
+## Factures des particuliers dans AbaNinja (comptabilité)
+
+Quand un **particulier** paie entièrement sa commande (webhook `orders/paid`, vraie commande, ni pro ni « fictif »), l’app fait
+aussitôt sa **facture payée dans AbaNinja**, pour la comptabilité : rien n’est envoyé au client, et la facture de l’app
+reste celle qu’il reçoit (`app/lib/abaninja/prive-*.ts`).
+
+- **Destinataire** : sa fiche AbaNinja s’il y est relié (page « Clients AbaNinja »), sinon la fiche « Clients privés »
+  (n° 1062). L’app ne crée jamais de fiche ici. Le titre et les notes de la facture nomment l’acheteur.
+- **Facture** : référence `BP-CMD-<numéro>`, datée et échue le jour du paiement, mêmes lignes et même total que la facture
+  de l’app ; marquée envoyée (elle quitte le brouillon), puis le paiement entier est inscrit (carte, TWINT, PayPal, sinon
+  espèces), une seule fois.
+- **Jamais deux factures** : la commande est réservée en base avant l’appel (ligne `AbaNinjaSale`, état `sans_bon`, sans
+  migration). Une facture en doute n’est jamais refaite : la fiche commande dit de la chercher dans AbaNinja.
+- **Fiche commande** : son état, et le bouton « Faire la facture AbaNinja » pour la faire (anciennes commandes),
+  réessayer ou reprendre le paiement.
+- **Pas encore pris en charge** : commande avec rabais ou plusieurs taux de TVA (la fiche commande dit pourquoi), et
+  remboursement ou annulation après paiement (avoir à faire à la main dans AbaNinja).
+
 ## Retirer un vin de la vente
 
 Page « Stock », bouton « Retirer ce vin de la vente » (confirmation) : le vin est **archivé** dans Shopify (`productUpdate`,

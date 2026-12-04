@@ -6,9 +6,11 @@ import { authenticate } from "../shopify.server";
 import { OrderChangeSection, OrderEditor } from "../components/commandes/OrderChange";
 import { OrderCustomer, OrderWines } from "../components/commandes/OrderSections";
 import { OrderSummary } from "../components/commandes/OrderSummary";
-import { SaleNoteLine } from "../components/commandes/SaleNoteLine";
+import { AbaNinjaLine } from "../components/commandes/AbaNinjaLine";
+import { handlePrivateInvoiceAction, isPrivateInvoiceIntent } from "../lib/abaninja/prive-facture-action.server";
+import { PRIVATE_INVOICE_BUTTON, PRIVATE_INVOICE_INTENT, type PrivateInvoiceActionResult } from "../lib/abaninja/prive-facture-view";
 import { handleSaleNoteAction, isSaleNoteIntent } from "../lib/abaninja/vente-bon-action.server";
-import type { SaleNoteActionResult } from "../lib/abaninja/vente-bon-view";
+import { SALE_NOTE_INTENT, type SaleNoteActionResult } from "../lib/abaninja/vente-bon-view";
 import { handleAgendaAction } from "../lib/agenda/actions.server";
 import type { AgendaActionResult } from "../lib/agenda/action-result";
 import { isOrderChangeIntent, type OrderChangeResult } from "../lib/commandes/change";
@@ -26,12 +28,15 @@ export const loader = async ({ request, params }: LoaderFunctionArgs): Promise<O
   return loadOrderPage(admin, session.shop, params.id ?? "", new Date());
 };
 
-export const action = async ({ request }: ActionFunctionArgs): Promise<AgendaActionResult | OrderChangeResult | SaleNoteActionResult> => {
+type PageActionResult = AgendaActionResult | OrderChangeResult | SaleNoteActionResult | PrivateInvoiceActionResult;
+
+export const action = async ({ request }: ActionFunctionArgs): Promise<PageActionResult> => {
   const { admin, session } = await authenticate.admin(request);
   const form = await request.formData();
   const intent = form.get("intent");
-  // « Créer le bon de livraison » (AbaNinja), « Modifier les vins » et « Annuler la commande » ; le reste vient des boutons de l'agenda.
+  // « Créer le bon de livraison » et « Faire la facture AbaNinja », « Modifier les vins » et « Annuler la commande » ; le reste vient des boutons de l'agenda.
   if (isSaleNoteIntent(intent)) return handleSaleNoteAction(admin, session.shop, form);
+  if (isPrivateInvoiceIntent(intent)) return handlePrivateInvoiceAction(admin, session.shop, form);
   return isOrderChangeIntent(intent) ? handleOrderChangeWithSale(admin, session.shop, form) : handleAgendaAction(admin, session.shop, form);
 };
 
@@ -56,7 +61,22 @@ export default function CommandePage() {
       ) : (
         <>
           <OrderSummary detail={detail} invoice={data.invoice} today={data.today} />
-          {data.saleNote === null ? null : <SaleNoteLine view={data.saleNote} orderId={detail.task.orderId} />}
+          {data.saleNote === null ? null : (
+            <AbaNinjaLine
+              text={data.saleNote.text}
+              tone={data.saleNote.tone}
+              orderId={detail.task.orderId}
+              action={data.saleNote.canCreate ? { intent: SALE_NOTE_INTENT, label: "Créer le bon de livraison" } : null}
+            />
+          )}
+          {data.privateInvoice === null ? null : (
+            <AbaNinjaLine
+              text={data.privateInvoice.text}
+              tone={data.privateInvoice.tone}
+              orderId={detail.task.orderId}
+              action={data.privateInvoice.canAct ? { intent: PRIVATE_INVOICE_INTENT, label: PRIVATE_INVOICE_BUTTON } : null}
+            />
+          )}
           {editing && canEdit && change !== null ? (
             <OrderEditor detail={detail} products={change.products} truncated={change.truncated} onClose={closeEditor} />
           ) : (

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { failure, success, type Result } from "../core/result";
 import { parseIsoDate, type IsoDate } from "../metafields/definitions";
 import type { CallOptions } from "./call-options";
@@ -131,4 +132,20 @@ export async function requestInvoicePdfUrl(
     schema: downloadPdfResponseSchema,
   });
   return result.ok ? success(result.value.data.downloadUrl) : result;
+}
+
+/**
+ * Marque la facture comme envoyée (« markSent ») : elle quitte le brouillon et compte dans la comptabilité,
+ * sans que rien ne parte au client. Rejouable.
+ */
+export async function markInvoiceSent(config: AbaNinjaConfig, invoiceUuid: string, options: CallOptions = {}): Promise<Result<void, AbaNinjaError>> {
+  const result = await abaNinjaRequest({
+    ...options,
+    config,
+    method: "PATCH",
+    path: toSegments(config, { uuid: invoiceUuid }, "actions", "markSent"),
+    idempotent: true,
+    schema: z.unknown(),
+  });
+  return result.ok ? success(undefined) : result;
 }

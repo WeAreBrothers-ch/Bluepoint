@@ -116,3 +116,33 @@ describe("une commande, une seule ligne de vente AbaNinja", () => {
     expect(await repo.findSale(CLAIM.orderId)).toMatchObject({ ok: false });
   });
 });
+
+describe("facture directe d'un particulier : une seule facture par commande", () => {
+  const DIRECT = { shop: "test.myshopify.com", orderId: "gid://shopify/Order/1039", orderName: "#1039", reference: "BP-CMD-1039", isTest: false };
+
+  it("la première réservation prend la ligne et la facture ; la deuxième ne prend rien", async () => {
+    const first = await repo.claimDirectInvoice(DIRECT);
+    const second = await repo.claimDirectInvoice(DIRECT);
+    expect(first).toMatchObject({ ok: true, value: { claimed: true, sale: { noteState: "sans_bon", invoiceState: "en_cours", isTest: false } } });
+    expect(second).toMatchObject({ ok: true, value: { claimed: false, sale: { invoiceState: "en_cours" } } });
+  });
+
+  it("une facture refusée par AbaNinja (rien n'y est) se réserve à nouveau", async () => {
+    await repo.claimDirectInvoice(DIRECT);
+    await repo.markInvoice(DIRECT.orderId, { state: "refusee", errorCode: "donnees_refusees" });
+    const again = await repo.claimDirectInvoice(DIRECT);
+    expect(again).toMatchObject({ ok: true, value: { claimed: true, sale: { invoiceState: "en_cours" } } });
+  });
+
+  it("une facture en doute ne se réserve plus jamais", async () => {
+    await repo.claimDirectInvoice(DIRECT);
+    await repo.markInvoice(DIRECT.orderId, { state: "incertaine", errorCode: "indisponible" });
+    expect(await repo.claimDirectInvoice(DIRECT)).toMatchObject({ ok: true, value: { claimed: false, sale: { invoiceState: "incertaine" } } });
+  });
+
+  it("une commande qui a un bon de livraison garde sa ligne telle quelle", async () => {
+    await repo.claimSale({ ...DIRECT, reference: "BP-BON-1039", isTest: true });
+    const claim = await repo.claimDirectInvoice(DIRECT);
+    expect(claim).toMatchObject({ ok: true, value: { claimed: false, sale: { noteState: "en_cours", invoiceState: null } } });
+  });
+});
