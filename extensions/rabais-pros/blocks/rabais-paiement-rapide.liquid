@@ -30,8 +30,8 @@
 {%- if montrer -%}
   <aside class="bp-rabais" role="note" data-bp-rabais>
     <p class="bp-rabais__texte">
-      <strong>{{ block.settings.titre }}</strong>
-      {{ block.settings.texte }}
+      <strong>{{ block.settings.titre | escape }}</strong>
+      {{ block.settings.texte | escape }}
     </p>
     <button type="button" class="bp-rabais__fermer" aria-label="Fermer le bandeau" data-bp-rabais-fermer>&times;</button>
   </aside>

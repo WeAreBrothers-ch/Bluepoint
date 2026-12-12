@@ -9,7 +9,8 @@ embedded = true
 name = "bluepoint-gestion"
 
 [build]
-automatically_update_urls_on_dev = true
+# false : « shopify app dev » ne doit jamais rediriger l'app en service vers un poste de développement.
+automatically_update_urls_on_dev = false
 
 [access_scopes]
 # write_customers : créer les comptes pro (entreprise, contact, étiquette « pro »), page « Clients pro ».

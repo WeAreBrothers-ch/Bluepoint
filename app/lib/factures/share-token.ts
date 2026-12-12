@@ -1,8 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 
 /**
- * Lien public signé vers le PDF d'une facture (pour WhatsApp) : HMAC-SHA256 avec le secret
- * de l'app, valable 14 jours. Le jeton contient l'identifiant de la facture et l'échéance ;
+ * Lien public signé vers le PDF d'une facture (pour WhatsApp) : HMAC-SHA256 avec une clé à part, dérivée du
+ * secret de l'app (jamais celle qui signe les messages de Shopify), valable 14 jours. Le jeton contient l'identifiant de la facture et l'échéance ;
  * toute modification invalide la signature.
  */
 
@@ -14,8 +14,12 @@ function base64url(input: Buffer | string): string {
   return Buffer.from(input).toString("base64url");
 }
 
+function shareKey(secret: string): Buffer {
+  return Buffer.from(hkdfSync("sha256", secret, "", `bluepoint-gestion:${PURPOSE}`, 32));
+}
+
 function sign(payload: string, secret: string): string {
-  return createHmac("sha256", secret).update(`${PURPOSE}:${payload}`).digest("base64url");
+  return createHmac("sha256", shareKey(secret)).update(`${PURPOSE}:${payload}`).digest("base64url");
 }
 
 export function createShareToken(invoiceId: string, secret: string, now: Date, ttlDays = SHARE_LINK_TTL_DAYS): string {

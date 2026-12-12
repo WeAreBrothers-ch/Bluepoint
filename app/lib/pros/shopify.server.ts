@@ -9,6 +9,7 @@ import { companyInput, type ProAccountInput } from "./company-input";
 import {
   ACCESS_QUERY,
   CUSTOMER_BY_EMAIL_QUERY,
+  COMPANY_BY_EXTERNAL_ID_QUERY,
   COMPANY_QUERY,
   COMPANY_CREATE_MUTATION,
   ASSIGN_CUSTOMER_MUTATION,
@@ -18,6 +19,7 @@ import {
   type UserErrorList,
   type AccessData,
   type CustomerByEmailData,
+  type CompanyByExternalIdData,
   type CompanyData,
 } from "./shopify-documents";
 
@@ -91,10 +93,32 @@ async function readCompany(admin: AdminApiContext, id: string): Promise<Result<C
   return result.value.company === null ? failure(new ShopifyUserErrors([{ field: null, message: "Company not found" }])) : success(result.value.company);
 }
 
+/** L'entreprise déjà créée pour cette demande (deuxième clic, ou essai coupé avant d'être noté) ; null si aucune. */
+async function companyOfRequest(admin: AdminApiContext, externalId: string): Promise<string | null> {
+  const found = await runAdminGraphql<CompanyByExternalIdData>(admin, COMPANY_BY_EXTERNAL_ID_QUERY, { query: `external_id:"${externalId}"` });
+  if (!found.ok) return null;
+  return found.value.companies.nodes.find((company) => company.externalId === externalId)?.id ?? null;
+}
+
+async function createCompany(admin: AdminApiContext, input: ReturnType<typeof companyInput>, externalId: string | undefined): Promise<Result<string, ShopifyGraphqlError>> {
+  const created = await runAdminMutation(
+    admin,
+    COMPANY_CREATE_MUTATION,
+    (data: { companyCreate: (UserErrorList & { company: { id: string } | null }) | null }) => data.companyCreate,
+    { input },
+  );
+  if (created.ok && created.value.company !== null) return success(created.value.company.id);
+  const error = created.ok ? new ShopifyUserErrors([]) : created.error;
+  const existing = externalId === undefined || !(error instanceof ShopifyUserErrors) ? null : await companyOfRequest(admin, externalId);
+  return existing === null ? failure(error) : success(existing);
+}
+
 export interface MakeProOptions {
   readonly existingCompanyId: string | null;
   readonly paymentTermsTemplateId: string | null;
   readonly onCompanyCreated: (companyId: string) => Promise<void>;
+  /** Identifiant unique de la demande : Shopify refuse une deuxième entreprise qui le porte. */
+  readonly externalId?: string;
   /** false : aucun e-mail d'invitation (reprise des clients AbaNinja). Vrai par défaut. */
   readonly invite?: boolean;
   /** true : refuser, avant toute écriture, si un client a déjà cet e-mail (création d'une fiche AbaNinja absente). */
@@ -126,16 +150,9 @@ export async function makePro(
 
   let companyId = options.existingCompanyId;
   if (companyId === null) {
-    const created = await runAdminMutation(
-      admin,
-      COMPANY_CREATE_MUTATION,
-      (data: { companyCreate: (UserErrorList & { company: { id: string } | null }) | null }) => data.companyCreate,
-      { input: companyInput(input, options.paymentTermsTemplateId, customer === null) },
-    );
-    if (!created.ok || created.value.company === null) {
-      return failure(plainFailure("création de l'entreprise", created.ok ? new ShopifyUserErrors([]) : created.error, null));
-    }
-    companyId = created.value.company.id;
+    const created = await createCompany(admin, companyInput(input, options.paymentTermsTemplateId, customer === null, options.externalId ?? null), options.externalId);
+    if (!created.ok) return failure(plainFailure("création de l'entreprise", created.error, null));
+    companyId = created.value;
     await options.onCompanyCreated(companyId);
     logInfo("Entreprise pro créée", { companyId });
   }

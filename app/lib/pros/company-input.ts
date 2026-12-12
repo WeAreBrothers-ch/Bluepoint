@@ -40,10 +40,11 @@ function shippingAddress(input: ProAccountInput): Present | null {
   });
 }
 
-export function companyInput(input: ProAccountInput, paymentTermsTemplateId: string | null, withContact: boolean) {
+/** `externalId` : unique chez Shopify ; deux clics sur « Accepter » ne créent jamais deux entreprises. */
+export function companyInput(input: ProAccountInput, paymentTermsTemplateId: string | null, withContact: boolean, externalId: string | null = null) {
   const address = shippingAddress(input);
   return {
-    company: { name: input.companyName, note: "Compte pro créé par l’app BluePoint Gestion." },
+    company: { name: input.companyName, note: "Compte pro créé par l’app BluePoint Gestion.", ...present({ externalId }) },
     companyLocation: {
       name: input.companyName,
       locale: "fr",

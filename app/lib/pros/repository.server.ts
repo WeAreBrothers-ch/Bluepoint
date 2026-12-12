@@ -6,8 +6,11 @@ import type { ProRequestInput } from "./request";
 
 export type ProRequestSource = "site" | "app";
 
-/** Au-delà, le formulaire du site refuse poliment : protège la base contre un envoi en masse. */
-export const MAX_PENDING_REQUESTS = 50;
+/**
+ * Au-delà, le formulaire du site renvoie vers un e-mail ou un appel : protège la base contre un envoi en masse.
+ * Large exprès : une seule personne qui insiste ne doit pas fermer le formulaire aux vrais clients.
+ */
+export const MAX_PENDING_REQUESTS = 500;
 
 export type SaveResult = { readonly ok: true; readonly id: string } | { readonly ok: false; readonly reason: "trop_de_demandes" };
 
@@ -48,11 +51,12 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 export async function saveProRequest(shop: string, input: ProRequestInput, source: ProRequestSource): Promise<SaveResult> {
-  const existing = await findPending(shop, input.email);
-  if (existing !== null) return keepOrUpdatePending(existing.id, input, source);
+  // Le plafond d'abord, pour tous : sinon la réponse dirait si cet e-mail a déjà fait une demande.
   if (source === "site" && (await countPendingProRequests(shop)) >= MAX_PENDING_REQUESTS) {
     return { ok: false, reason: "trop_de_demandes" };
   }
+  const existing = await findPending(shop, input.email);
+  if (existing !== null) return keepOrUpdatePending(existing.id, input, source);
   try {
     const created = await prisma.proRequest.create({ data: { shop, source, ...fields(input) } });
     return { ok: true, id: created.id };
@@ -101,4 +105,11 @@ export async function markProRequestAccepted(id: string, companyId: string, cust
 
 export async function markProRequestRefused(id: string): Promise<void> {
   await prisma.proRequest.update({ where: { id }, data: { status: "refusee", decidedAt: new Date() } });
+}
+
+/** Client supprimé : ses demandes pro (e-mail, téléphone, adresse) partent aussi de la base de l'app. */
+export async function eraseProRequestsOf(shop: string, customer: { readonly id: string; readonly email: string | null }): Promise<number> {
+  const sameEmail = customer.email === null ? [] : [{ email: { equals: customer.email, mode: "insensitive" as const } }];
+  const erased = await prisma.proRequest.deleteMany({ where: { shop, OR: [{ customerId: customer.id }, ...sameEmail] } });
+  return erased.count;
 }

@@ -18,7 +18,7 @@
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
     "typecheck": "react-router typegen && tsc --noEmit",
-    "vercel-build": "prisma generate && prisma migrate deploy && react-router build",
+    "vercel-build": "prisma generate && if [ \"$VERCEL_ENV\" = production ]; then prisma migrate deploy; fi && react-router build",
     "postinstall": "prisma generate",
     "check": "npm run typecheck && npm run lint && npm run test && npm run test:facture && npm run build",
     "test:facture": "npm --prefix packages/facture-qr run typecheck && npm --prefix packages/facture-qr test",

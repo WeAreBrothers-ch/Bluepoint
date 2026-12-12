@@ -100,6 +100,17 @@ describe("saveProRequest depuis le site", () => {
   });
 });
 
+describe("plafond des demandes en attente", () => {
+  it("répond pareil à tout le monde : la réponse ne dit pas si un e-mail a déjà fait une demande", async () => {
+    await saveProRequest(SHOP, request, "site");
+    fakePrisma.proRequest.count.mockResolvedValue(500);
+    const refused = { ok: false, reason: "trop_de_demandes" };
+    expect(await saveProRequest(SHOP, request, "site")).toEqual(refused);
+    expect(await saveProRequest(SHOP, { ...stranger, email: "autre@dummy.test" }, "site")).toEqual(refused);
+    fakePrisma.proRequest.count.mockReset();
+  });
+});
+
 describe("saveProRequest depuis l'app", () => {
   it("l'équipe peut corriger une demande en attente", async () => {
     await saveProRequest(SHOP, request, "site");

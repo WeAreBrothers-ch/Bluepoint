@@ -14,3 +14,8 @@ node_modules/
 packages/facture-qr/node_modules/
 packages/facture-qr/dist/
 /extensions/*/dist
+# Clés et identifiants : jamais dans le dépôt
+*.pem
+*.key
+*.p12
+credentials*.json

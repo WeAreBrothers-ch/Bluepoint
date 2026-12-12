@@ -23,10 +23,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs): Promise<C
 };
 
 export const action = async ({ request, params }: ActionFunctionArgs): Promise<ClientEditResult | DeleteClientResult> => {
-  const { admin } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const form = await request.formData();
   // « Supprimer ce client » (après deux confirmations sur la fiche).
-  if (form.get("intent") === "supprimer") return handleDeleteClient(admin, params.id ?? "");
+  if (form.get("intent") === "supprimer") return handleDeleteClient(admin, session.shop, params.id ?? "");
   const values = readNewCustomerForm(form);
   const parsed = parseNewCustomer(values);
   if (!parsed.ok) return { ok: false, message: "Certaines cases sont à corriger (en rouge).", errors: parsed.errors, values };

@@ -6,3 +6,10 @@ theme
 references
 docs
 archive
+admin-app
+# Secrets et historique : jamais dans l'image
+.env
+.env.*
+.git
+.vercel
+.shopify

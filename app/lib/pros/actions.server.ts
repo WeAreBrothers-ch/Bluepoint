@@ -10,6 +10,7 @@ import {
   saveProRequest,
 } from "./repository.server";
 import { parseProRequest, readProRequestForm, type ProRequestInput } from "./request";
+import { companyExternalId } from "./external-id.server";
 import { makePro } from "./shopify.server";
 import { isProsIntent, type ProsActionResult } from "./view";
 
@@ -53,6 +54,7 @@ async function acceptRequest(admin: AdminApiContext, shop: string, requestId: st
   const template = await findPaymentTemplate(admin, "facture", settings?.paymentTermDays ?? DEFAULT_TERM_DAYS);
   const made = await makePro(admin, parsed.value, {
     existingCompanyId: request.companyId,
+    externalId: companyExternalId(request.id),
     paymentTermsTemplateId: template?.template.id ?? null,
     onCompanyCreated: (companyId) => rememberCompany(request.id, companyId),
   });

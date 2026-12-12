@@ -1,4 +1,4 @@
-import { CARD_DISCOUNT_CODE } from "../rabais/carte";
+import { usedCardDiscount } from "../rabais/carte";
 import { decimalToCents } from "../commande/totals";
 import { isDeliveryMode, parseIsoDate, type DeliveryMode, type IsoDate } from "../metafields/definitions";
 import { parseGid } from "../shopify/ids";
@@ -115,12 +115,12 @@ function readCustomerName(order: AgendaOrderNode): string {
 
 /**
  * Le code « paiement par carte tout de suite » donne 2 % seulement si la commande est payée par carte au moment de
- * la commande. Une commande qui l'utilise sans être payée (facture, virement…) est signalée à la personne qui livre.
+ * la commande. Une commande qui l'utilise sans être payée (facture, virement…) est signalée à la personne qui livre ;
+ * une commande payée autrement que par carte l'est aussi, après lecture de ses paiements (`card-check.server.ts`).
  */
 function readCardDiscountToCheck(order: AgendaOrderNode): boolean {
-  const usedCode = order.discountCodes.some((code) => code.trim().toUpperCase() === CARD_DISCOUNT_CODE);
   const status = order.displayFinancialStatus;
-  return usedCode && (status === "PENDING" || status === "PARTIALLY_PAID");
+  return usedCardDiscount(order.discountCodes) && (status === "PENDING" || status === "PARTIALLY_PAID");
 }
 
 /** `null` si la commande est annulée ou si son identifiant est illisible. */

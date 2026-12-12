@@ -3,6 +3,7 @@ import { failure, success, type Result } from "../core/result";
 import type { ShopifyRequestError } from "../shopify/errors";
 import { runAdminGraphql } from "../shopify/graphql.server";
 import { collectPages, type Page } from "../shopify/paginate";
+import { flagPaidWithoutCard } from "./card-check.server";
 import { orderToTask } from "./mapping";
 import { AGENDA_MAX_ORDERS, AGENDA_ORDERS_QUERY, AGENDA_PAGE_SIZE, type AgendaOrderNode, type AgendaOrdersData } from "./query";
 import { fulfilledOrdersSearch, openOrdersSearch } from "./search";
@@ -43,8 +44,9 @@ export async function loadAgendaOrders(
   if (!open.ok) return failure(open.error);
   const done = await collectPages(pageFetcher(admin, fulfilledOrdersSearch(week)), AGENDA_PAGE_SIZE, half);
   if (!done.ok) return failure(done.error);
+  const nodes = [...open.value.items, ...done.value.items];
   return success({
-    tasks: uniqueTasks([...open.value.items, ...done.value.items]),
+    tasks: await flagPaidWithoutCard(admin, nodes, uniqueTasks(nodes)),
     truncated: open.value.truncated || done.value.truncated,
   });
 }

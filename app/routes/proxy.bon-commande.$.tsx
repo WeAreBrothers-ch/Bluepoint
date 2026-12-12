@@ -47,7 +47,10 @@ export const action = async ({ request, params }: ActionFunctionArgs): Promise<R
   if (!parsed.ok) return liquid(proFormPage(parsed.values, parsed.errors, false));
   try {
     const saved = await saveProRequest(shop, parsed.value, "site");
-    if (!saved.ok) return liquid(proUnavailablePage());
+    if (!saved.ok) {
+      logError("Demande de compte pro refusée : trop de demandes en attente", new Error(saved.reason), { shop });
+      return liquid(proUnavailablePage());
+    }
     logInfo("Demande de compte pro reçue", { shop, requestId: saved.id });
     return liquid(proThanksPage());
   } catch (error) {

@@ -46,6 +46,14 @@ export function toProRequestView(request: ProRequest): ProRequestView {
   };
 }
 
+/** Une réponse déjà donnée : seulement ce que la liste affiche (ni e-mail, ni téléphone, ni adresse). */
+export type DecidedRequestView = Pick<ProRequestView, "id" | "companyName" | "personName" | "decisionLabel" | "accepted">;
+
+export function toDecidedRequestView(request: ProRequest): DecidedRequestView {
+  const { id, companyName, personName, decisionLabel, accepted } = toProRequestView(request);
+  return { id, companyName, personName, decisionLabel, accepted };
+}
+
 export type ProsIntent = "accepter" | "refuser" | "ajouter";
 
 export function isProsIntent(value: unknown): value is ProsIntent {

@@ -71,7 +71,13 @@ function createMailer(config: EmailConfig) {
   });
 }
 
+/** Une seule adresse : une virgule ou un point-virgule enverrait la facture à plusieurs personnes. */
+function isSingleAddress(to: string): boolean {
+  return /^[^\s@,;:<>"]+@[^\s@,;:<>"]+\.[^\s@,;:<>"]+$/.test(to.trim());
+}
+
 export async function sendInvoiceEmail(email: InvoiceEmail): Promise<Result<true, InvoiceError>> {
+  if (!isSingleAddress(email.to)) return failure(new InvoiceError("envoi_echoue", ["L’adresse e-mail du client n’est pas valable : corrigez-la sur sa fiche."]));
   const config = emailConfig();
   if (config === null) return failure(new InvoiceError("envoi_non_configure"));
   const mailer = createMailer(config);

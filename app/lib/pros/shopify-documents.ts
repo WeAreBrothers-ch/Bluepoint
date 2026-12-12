@@ -97,3 +97,13 @@ export interface CompanyData {
     };
   } | null;
 }
+
+/** L'entreprise créée pour une demande (identifiant externe unique). */
+export const COMPANY_BY_EXTERNAL_ID_QUERY = `#graphql
+query EntrepriseDeLaDemande($query: String!) {
+  companies(first: 5, query: $query) { nodes { id externalId } }
+}`;
+
+export interface CompanyByExternalIdData {
+  readonly companies: { readonly nodes: readonly { readonly id: string; readonly externalId: string | null }[] };
+}

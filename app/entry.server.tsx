@@ -8,6 +8,9 @@ import { logError } from "./lib/core/logger.server";
 
 export const streamTimeout = 5000;
 
+/** Page ouverte sans boutique (accueil, connexion) : seul l'admin Shopify peut l'afficher dans un cadre. */
+const ADMIN_FRAMES_ONLY = "frame-ancestors https://admin.shopify.com https://*.myshopify.com;";
+
 /** Rendu serveur en flux ; les robots reçoivent la page complète d'un coup. */
 export default async function handleRequest(
   request: Request,
@@ -16,6 +19,7 @@ export default async function handleRequest(
   reactRouterContext: EntryContext,
 ): Promise<Response> {
   addDocumentResponseHeaders(request, responseHeaders);
+  if (!responseHeaders.has("Content-Security-Policy")) responseHeaders.set("Content-Security-Policy", ADMIN_FRAMES_ONLY);
   const userAgent = request.headers.get("user-agent");
   const callbackName = isbot(userAgent ?? "") ? "onAllReady" : "onShellReady";
 
