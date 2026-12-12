@@ -35,8 +35,8 @@ function sale(changes: Partial<AbaNinjaSale> = {}): AbaNinjaSale {
 
 const SALE_ERASE =
   "Pour recommencer : page « Connexion AbaNinja », bouton « Effacer les factures d’essai » (il efface aussi les bons), puis « Créer le bon de livraison » et « Faire la facture » sur la commande.";
-const TEST_ORDER = { isTest: true, tooLate: false };
-const REAL_ORDER = { isTest: false, tooLate: false };
+const TEST_ORDER = { isTest: true, isPro: false, tooLate: false };
+const REAL_ORDER = { isTest: false, isPro: false, tooLate: false };
 const TOO_LATE = view("Facture faite avant les bons de livraison : pas de bon pour cette commande.", "info");
 
 function view(text: string, tone: SaleNoteView["tone"], canCreate = false): SaleNoteView {
@@ -57,11 +57,11 @@ describe("état du bon de livraison AbaNinja sur la fiche commande", () => {
   });
 
   it("commande d'essai déjà facturée ou livrée sans bon : pas de bouton, elle n'aura pas de bon", () => {
-    expect(saleNoteView(null, { isTest: true, tooLate: true }, NOW)).toEqual(TOO_LATE);
+    expect(saleNoteView(null, { isTest: true, isPro: false, tooLate: true }, NOW)).toEqual(TOO_LATE);
   });
 
   it("bon refusé sur une commande facturée ou livrée depuis : pas de bouton non plus", () => {
-    expect(saleNoteView(sale({ noteState: "refuse" }), { isTest: true, tooLate: true }, NOW)).toEqual(TOO_LATE);
+    expect(saleNoteView(sale({ noteState: "refuse" }), { isTest: true, isPro: false, tooLate: true }, NOW)).toEqual(TOO_LATE);
   });
 
   it("demande de vérifier un bon resté en cours ou au résultat incertain", () => {
@@ -79,7 +79,7 @@ describe("état du bon de livraison AbaNinja sur la fiche commande", () => {
     const retry = "Le bon de livraison n’a pas pu être fait et son client d’essai est resté dans AbaNinja. Touchez « Créer le bon de livraison » pour réessayer : l’app supprime d’abord ce client.";
     expect(saleNoteView(left, TEST_ORDER, NOW)).toEqual(view(retry, "critical", true));
     const tooLate = view(`Le bon de livraison n’a pas pu être fait et son client d’essai est resté dans AbaNinja. ${NOTE_ERASE}`, "critical");
-    expect(saleNoteView(left, { isTest: true, tooLate: true }, NOW)).toEqual(tooLate);
+    expect(saleNoteView(left, { isTest: true, isPro: false, tooLate: true }, NOW)).toEqual(tooLate);
   });
 
   it("donne le numéro du bon fait, ou sa référence s'il n'a pas encore de numéro", () => {
@@ -137,7 +137,20 @@ describe("réponse au bouton « Créer le bon de livraison »", () => {
     expect(saleNoteActionResult({ kind: "cree", noteNumber: "L00042" })).toEqual({ intent: "bon-creer", ok: true, message: frenchTypography("Bon de livraison n° L00042 fait dans AbaNinja.") });
     expect(saleNoteActionResult({ kind: "cree", noteNumber: null })).toMatchObject({ ok: true, message: "Bon de livraison fait dans AbaNinja." });
     expect(saleNoteActionResult({ kind: "deja_fait" })).toMatchObject({ ok: true, message: "Cette commande a déjà son bon de livraison." });
-    expect(saleNoteActionResult({ kind: "pas_concernee" })).toMatchObject({ ok: false, message: frenchTypography("Seules les commandes d’essai (étiquette « fictif ») ont un bon dans AbaNinja pour l’instant.") });
+    expect(saleNoteActionResult({ kind: "pas_concernee" })).toMatchObject({ ok: false, message: frenchTypography("Seules les commandes des pros ont un bon de livraison dans AbaNinja.") });
     expect(saleNoteActionResult({ kind: "refuse", message: "La commande a un rabais." })).toMatchObject({ ok: false, message: "La commande a un rabais." });
+  });
+});
+
+describe("bon de livraison de la vraie commande d'un pro", () => {
+  const now = new Date("2026-12-12T10:00:00Z");
+
+  it("sans bon : le bouton est proposé ; un particulier n'a rien", () => {
+    expect(saleNoteView(null, { isTest: false, isPro: true, tooLate: false }, now)).toMatchObject({ canCreate: true });
+    expect(saleNoteView(null, { isTest: false, isPro: false, tooLate: false }, now)).toBeNull();
+  });
+
+  it("facturée par l'app : rappelle de la reporter dans AbaNinja, sans bouton", () => {
+    expect(saleNoteView(null, { isTest: false, isPro: true, tooLate: true }, now)).toMatchObject({ canCreate: false, text: expect.stringContaining("comptabilité") });
   });
 });

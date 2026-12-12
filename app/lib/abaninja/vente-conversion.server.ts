@@ -5,8 +5,9 @@ import type { AbaNinjaConfig } from "./config.server";
 import { convertDeliveryNoteToInvoice, listDeliveryNoteActionNames, markDeliveryNoteSent, updateDeliveryNote } from "./delivery-notes.server";
 import type { AbaNinjaError } from "./errors";
 import { classifyCreateFailure } from "./invoice-errors";
+import { finishProInvoice } from "./pro-facture.server";
 import { finishSaleInvoice, receiverOf, remember, type SaleConversionRequest, type SaleOutcome } from "./vente-conversion-finish.server";
-import { SALE_ERASE_HINT, SaleInvoiceError, unsavedChange } from "./vente-errors";
+import { saleCheckHint, SaleInvoiceError, unsavedChange } from "./vente-errors";
 import { claimConversion, markInvoice, markNote } from "./vente-repository.server";
 
 export type { SaleConversionRequest, SalePayment } from "./vente-conversion-finish.server";
@@ -18,6 +19,11 @@ export type { SaleConversionRequest, SalePayment } from "./vente-conversion-fini
  */
 
 const DATABASE_DOWN = "La base de l’application ne répond pas. Réessayez dans un instant.";
+
+/** La facture d'un pro sort du brouillon et compte en comptabilité ; celle d'un essai reste un brouillon effaçable. */
+function finish(config: AbaNinjaConfig, request: SaleConversionRequest, invoiceUuid: string, options: CallOptions): Promise<SaleOutcome> {
+  return request.sale.isTest ? finishSaleInvoice(config, request, invoiceUuid, options) : finishProInvoice(config, request, invoiceUuid, options);
+}
 
 function refused(message: string, details: readonly string[] = []): SaleOutcome {
   return failure(new SaleInvoiceError("refusee", message, details));
@@ -44,7 +50,7 @@ async function conversionFailed(request: SaleConversionRequest, error: AbaNinjaE
   return failure(
     new SaleInvoiceError("incertaine", "AbaNinja n’a pas confirmé la facture du bon de livraison.", [
       `Regardez dans AbaNinja si le bon de référence ${reference} a déjà sa facture.`,
-      SALE_ERASE_HINT,
+      saleCheckHint(request.sale.isTest),
     ]),
   );
 }
@@ -52,7 +58,7 @@ async function conversionFailed(request: SaleConversionRequest, error: AbaNinjaE
 export async function convertSaleNote(config: AbaNinjaConfig, request: SaleConversionRequest, options: CallOptions = {}): Promise<SaleOutcome> {
   const { orderId, noteUuid, reference } = request.sale;
   const receiver = receiverOf(request.sale);
-  if (noteUuid === null || receiver === null) return refused("Le bon de livraison n’est pas complet dans l’app : la facture n’est pas faite.", [SALE_ERASE_HINT]);
+  if (noteUuid === null || receiver === null) return refused("Le bon de livraison n’est pas complet dans l’app : la facture n’est pas faite.", [saleCheckHint(request.sale.isTest)]);
   const claimed = await claimConversion(orderId);
   if (!claimed.ok) return refused(DATABASE_DOWN);
   if (!claimed.value) return refused("La facture de ce bon est déjà faite ou en train de l’être.", ["Attendez une minute, puis rechargez la page."]);
@@ -68,14 +74,14 @@ export async function convertSaleNote(config: AbaNinjaConfig, request: SaleConve
   const unsaved = unsavedChange(await markNote(orderId, { state: "converti" }));
   if (unsaved !== null) logError("Facture du bon AbaNinja : bon réglé non noté", unsaved, { orderId });
   if (!noted) {
-    return failure(new SaleInvoiceError("incertaine", "La facture est faite dans AbaNinja, mais l’app n’a pas pu le noter.", [`Référence du bon : ${reference}.`, SALE_ERASE_HINT]));
+    return failure(new SaleInvoiceError("incertaine", "La facture est faite dans AbaNinja, mais l’app n’a pas pu le noter.", [`Référence du bon : ${reference}.`, saleCheckHint(request.sale.isTest)]));
   }
-  return finishSaleInvoice(config, request, invoiceUuid, options);
+  return finish(config, request, invoiceUuid, options);
 }
 
 /** Facture déjà née du bon (une étape avait échoué) : la compléter et la rapporter, jamais en refaire une. */
 export function resumeSaleInvoice(config: AbaNinjaConfig, request: SaleConversionRequest, options: CallOptions = {}): Promise<SaleOutcome> {
   const { invoiceUuid } = request.sale;
-  if (invoiceUuid === null) return Promise.resolve(refused("La facture de ce bon est à vérifier dans AbaNinja.", [SALE_ERASE_HINT]));
-  return finishSaleInvoice(config, request, invoiceUuid, options);
+  if (invoiceUuid === null) return Promise.resolve(refused("La facture de ce bon est à vérifier dans AbaNinja.", [saleCheckHint(request.sale.isTest)]));
+  return finish(config, request, invoiceUuid, options);
 }

@@ -44,7 +44,7 @@ export interface SaleConversionRequest {
 
 export type SaleOutcome = Result<SaleInvoiceDocument, SaleInvoiceError>;
 /** Un arrêt, écrit pour Eliott. */
-type SaleFailure = Result<never, SaleInvoiceError>;
+export type SaleFailure = Result<never, SaleInvoiceError>;
 
 export interface SaleReceiver {
   readonly addressUuid: string;
@@ -61,7 +61,7 @@ export async function remember(task: Promise<Result<unknown, Error>>, what: stri
   return result.ok;
 }
 
-function incomplete(label: string, what: string, error: AbaNinjaError): SaleOutcome {
+export function incomplete(label: string, what: string, error: AbaNinjaError): SaleFailure {
   return failure(new SaleInvoiceError("refusee", `La facture ${label} est faite dans AbaNinja, mais l’app n’a pas pu la compléter (${what}).`, [error.message, RETRY_HINT]));
 }
 

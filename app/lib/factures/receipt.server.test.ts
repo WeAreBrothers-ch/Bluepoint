@@ -4,11 +4,13 @@ import { failure, success } from "../core/result";
 import { parseGid } from "../shopify/ids";
 import type { ReceiptFacts } from "./pro-order";
 
-const deps = vi.hoisted(() => ({ fetchReceiptFacts: vi.fn(), findSale: vi.fn(), ensureReceipt: vi.fn(), emailInvoice: vi.fn() }));
+const deps = vi.hoisted(() => ({ fetchReceiptFacts: vi.fn(), findSale: vi.fn(), ensureReceipt: vi.fn(), emailInvoice: vi.fn(), proInvoiceComesFromAbaNinja: vi.fn() }));
 
 vi.mock("../core/logger.server", () => ({ logInfo: vi.fn(), logError: vi.fn() }));
 vi.mock("./receipt-query", () => ({ fetchReceiptFacts: deps.fetchReceiptFacts }));
 vi.mock("../abaninja/vente-repository.server", () => ({ findSale: deps.findSale }));
+vi.mock("./abaninja-pro.server", () => ({ proInvoiceComesFromAbaNinja: deps.proInvoiceComesFromAbaNinja }));
+vi.mock("./abaninja-route.server", () => ({ followsNote: (row: { noteState: string } | null) => row !== null && row.noteState !== "refuse" }));
 vi.mock("./generate.server", () => ({ ensureReceipt: deps.ensureReceipt }));
 vi.mock("./send.server", () => ({ emailInvoice: deps.emailInvoice }));
 
@@ -24,15 +26,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   deps.fetchReceiptFacts.mockResolvedValue(success(PRO_PAID));
   deps.findSale.mockResolvedValue(success(null));
+  deps.proInvoiceComesFromAbaNinja.mockResolvedValue(false);
   deps.ensureReceipt.mockResolvedValue(success({ invoice: { id: "f1", number: "BP-2026-0042" }, created: true }));
   deps.emailInvoice.mockResolvedValue(success(undefined));
 });
 
 describe("reçu pro d'une commande payée en ligne", () => {
-  it("vraie commande pro payée : reçu fait et envoyé", async () => {
+  it("commande qu'AbaNinja ne sait pas recevoir (rabais carte) : reçu fait et envoyé", async () => {
     await issueReceiptOnPayment(ADMIN, SHOP, ORDER);
     expect(deps.ensureReceipt).toHaveBeenCalledTimes(1);
     expect(deps.emailInvoice).toHaveBeenCalledWith(ADMIN, SHOP, "f1");
+  });
+
+  it("commande d'un pro payée avant la livraison : pas de reçu, sa facture se fera dans AbaNinja", async () => {
+    deps.proInvoiceComesFromAbaNinja.mockResolvedValue(true);
+    await issueReceiptOnPayment(ADMIN, SHOP, ORDER);
+    expect(deps.ensureReceipt).not.toHaveBeenCalled();
+    expect(deps.emailInvoice).not.toHaveBeenCalled();
   });
 
   it("étiquette « fictif » retirée après le bon : pas de reçu BluePoint, la facture naîtra du bon", async () => {

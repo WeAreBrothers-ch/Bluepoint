@@ -101,6 +101,13 @@ async function privateCustomers(config: AbaNinjaConfig, options: CallOptions, no
   return receiver;
 }
 
+/** La fiche reliée à un client, relue dans AbaNinja ; null si elle n'y est plus. */
+export async function linkedReceiver(config: AbaNinjaConfig, link: AbaNinjaLink, options: CallOptions = {}): Promise<Result<PrivateReceiver | null, AbaNinjaError>> {
+  const own = await findCard(config, link.kind, (card) => card.uuid.toLowerCase() === link.uuid.toLowerCase(), options);
+  if (!own.ok) return own;
+  return own.value === null ? success(null) : receiverOf(link.kind, own.value, "du client");
+}
+
 /** Sa fiche s'il est relié et qu'elle existe encore ; sinon « Clients privés ». */
 export async function privateReceiver(
   config: AbaNinjaConfig,
@@ -109,9 +116,9 @@ export async function privateReceiver(
   now: number = Date.now(),
 ): Promise<Result<PrivateReceiver, AbaNinjaError>> {
   if (link !== null) {
-    const own = await findCard(config, link.kind, (card) => card.uuid.toLowerCase() === link.uuid.toLowerCase(), options);
+    const own = await linkedReceiver(config, link, options);
     if (!own.ok) return own;
-    if (own.value !== null) return receiverOf(link.kind, own.value, "du client");
+    if (own.value !== null) return success(own.value);
     logInfo("Facture d’un particulier : sa fiche AbaNinja n’existe plus, « Clients privés » à la place", { fiche: link.number ?? null });
   }
   return privateCustomers(config, options, now);

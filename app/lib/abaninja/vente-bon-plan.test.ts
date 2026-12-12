@@ -67,7 +67,7 @@ describe("bon de livraison AbaNinja d'une commande fictive", () => {
   });
 
   it("refait le corps du bon d'une commande modifiée en gardant sa référence et sa date", () => {
-    const body = saleNoteBody(order(), { reference: "BP-ESSAI-CMD-1042-20261118-090000", orderName: "#1042", noteDate: "2026-11-18", deliveryDate: "2026-11-21" });
+    const body = saleNoteBody(order(), { reference: "BP-ESSAI-CMD-1042-20261118-090000", orderName: "#1042", isTest: true, noteDate: "2026-11-18", deliveryDate: "2026-11-21" });
     expect(body).toMatchObject({ ok: true, value: { reference: "BP-ESSAI-CMD-1042-20261118-090000", deliveryNoteDate: "2026-11-18", deliveryDate: "2026-11-21" } });
   });
 

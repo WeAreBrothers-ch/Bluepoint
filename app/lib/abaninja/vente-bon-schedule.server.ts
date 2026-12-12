@@ -3,6 +3,7 @@ import { waitUntil } from "@vercel/functions";
 import { logError, logInfo } from "../core/logger.server";
 import type { OrderGid } from "../shopify/ids";
 import { ensurePrivatePaidInvoice, type PrivateInvoiceOutcome } from "./prive-facture-commande.server";
+import { proPaymentOnline } from "./pro-paiement.server";
 import { createSaleNoteForOrder } from "./vente-bon.server";
 import { cancelSaleNote } from "./vente-bon-suivi.server";
 
@@ -59,4 +60,9 @@ export function schedulePrivateInvoice(admin: AdminApiContext, shop: string, ord
     "Facture AbaNinja d’un particulier non faite",
     orderId,
   );
+}
+
+/** Commande d'un pro payée en ligne après sa facture : le paiement s'inscrit dans AbaNinja (la fonction décide). */
+export function scheduleProPayment(admin: AdminApiContext, orderId: OrderGid): void {
+  runAfterResponse(() => proPaymentOnline(admin, orderId), "Paiement AbaNinja d’un pro", "Paiement AbaNinja d’un pro non inscrit", orderId);
 }

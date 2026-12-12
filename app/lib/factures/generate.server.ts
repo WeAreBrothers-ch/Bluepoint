@@ -135,8 +135,8 @@ export async function ensureInvoice(
     // Déjà payée : facture acquittée, jamais une QR-facture qui ferait payer le client une seconde fois.
     const payment = invoicePaymentOf(source.value.contact, issueDate);
     if (payment.kind === "bloquee") return failure(new InvoiceError(payment.code));
-    // Commande d'essai : la facture se fait dans AbaNinja, depuis son bon s'il existe (les vraies commandes restent ici).
-    const viaAbaNinja = await ensureViaAbaNinja({ shop, orderId, source: source.value, settings, deliveryDate, issueDate, now }, payment);
+    // Commande d'un pro (ou d'essai) : la facture se fait dans AbaNinja, depuis son bon. Les autres restent ici.
+    const viaAbaNinja = await ensureViaAbaNinja(admin, { shop, orderId, source: source.value, settings, deliveryDate, issueDate, now }, payment);
     if (viaAbaNinja !== null) return viaAbaNinja;
     const paid = payment.kind === "payee" ? { paidOn: payment.paidOn, terms: "Payée" } : null;
     return await createOrRecover({ shop, orderId, source: source.value, settings, deliveryDate, issueDate, paid });

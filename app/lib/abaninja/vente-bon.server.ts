@@ -10,23 +10,23 @@ import { createDeliveryNote, getDeliveryNote } from "./delivery-notes.server";
 import type { AbaNinjaError } from "./errors";
 import { deleteCompany } from "./invoice-cleanup.server";
 import { classifyCreateFailure } from "./invoice-errors";
+import { createProNote } from "./pro-bon.server";
+import { isProContact } from "./pro-plan";
 import { NOTE_TOO_LATE, planTestSaleNote, tooLateForNote, type SaleNotePlan } from "./vente-bon-plan";
 import { proTestClient } from "./vente-client-pro.server";
 import { loadSaleOrder, saleInputOf } from "./vente-bon-source.server";
+import type { SaleNoteOutcome } from "./vente-bon-types";
 import { NOTE_ERASE_HINT, SHARED_CLIENT_HINT, unsavedChange } from "./vente-errors";
 import { claimSale, findSale, markNote, releaseRefusedSale, type LeftClient, type NoteUpdate } from "./vente-repository.server";
 
 /**
- * Bon de livraison AbaNinja d'une commande d'essai, fait dès qu'elle arrive (webhook) ou depuis sa fiche.
+ * Bon de livraison AbaNinja fait dès que la commande arrive (webhook) ou depuis sa fiche : ici celui d'une commande
+ * d'essai, avec son client d'essai ; celui de la vraie commande d'un pro se fait dans pro-bon.server.ts.
  * La ligne de vente est prise AVANT tout appel à AbaNinja : un renvoi du webhook ne refait jamais un bon.
  * Un bon dont le résultat est incertain n'est jamais redemandé : il est marqué « à vérifier ».
  */
 
-export type SaleNoteOutcome =
-  | { readonly kind: "pas_concernee" }
-  | { readonly kind: "deja_fait" }
-  | { readonly kind: "cree"; readonly noteNumber: string | null }
-  | { readonly kind: "refuse" | "incertain"; readonly message: string };
+export type { SaleNoteOutcome } from "./vente-bon-types";
 
 type Receiver = Required<LeftClient>;
 
@@ -132,7 +132,8 @@ async function earlierAttempt(orderId: OrderGid): Promise<SaleNoteOutcome | null
   const row = existing.value;
   if (row === null) return null;
   if (row.noteState !== "refuse") return { kind: "deja_fait" };
-  const blocked = row.companyUuid === null ? null : await leftClientRemoved(orderId, row.companyUuid);
+  // Seul un client D'ESSAI resté peut être supprimé : jamais la fiche d'un vrai client.
+  const blocked = !row.isTest || row.companyUuid === null ? null : await leftClientRemoved(orderId, row.companyUuid);
   if (blocked !== null) return blocked;
   const released = await releaseRefusedSale(orderId);
   if (!released.ok) throw released.error;
@@ -155,7 +156,7 @@ export async function createSaleNoteForOrder(
   if (earlier !== null) return earlier;
   const order = await loadSaleOrder(admin, orderId);
   if (!order.ok) return refused(order.error.message);
-  if (!order.value.isTest) return { kind: "pas_concernee" };
+  if (!order.value.isTest) return isProContact(order.value.source.contact) ? createProNote(shop, orderId, order.value, now) : { kind: "pas_concernee" };
   if (await tooLate(orderId, order.value.source)) return refused(NOTE_TOO_LATE);
   const config = readAbaNinjaConfig();
   if (!config.ok) return refused(config.error.message);

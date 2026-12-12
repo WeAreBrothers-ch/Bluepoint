@@ -22,6 +22,11 @@ query ContactFacture($id: ID!) {
       defaultEmailAddress { emailAddress }
       defaultPhoneNumber { phoneNumber }
       tags
+      abaninja: metafield(namespace: "$app", key: "abaninja") { value }
+    }
+    purchasingEntity {
+      __typename
+      ... on PurchasingCompany { company { abaninja: metafield(namespace: "$app", key: "abaninja") { value } } }
     }
     dateSouhaitee: metafield(namespace: "$app", key: "livraison_date_souhaitee") { value }
     shippingAddress { phone }
@@ -47,6 +52,8 @@ export interface InvoiceContactDetails {
     readonly defaultPhoneNumber: { readonly phoneNumber: string } | null;
     /** Étiquettes du client (« fictif » : client d'essai, même quand la commande n'est pas étiquetée). */
     readonly tags?: readonly string[];
+    /** Fiche AbaNinja reliée au client (page « Clients AbaNinja »). */
+    readonly abaninja?: { readonly value: string } | null;
   } | null;
   readonly shippingAddress: { readonly phone: string | null } | null;
   readonly billingAddress: { readonly phone: string | null } | null;
@@ -58,6 +65,11 @@ export interface InvoiceContactOrder extends InvoiceContactDetails, OrderPayment
   readonly tags: readonly string[];
   /** Jour de livraison choisi au panier ou dans l'agenda (AAAA-MM-JJ), s'il y en a un. */
   readonly dateSouhaitee?: { readonly value: string } | null;
+  /** Acheteur au nom d'une entreprise (« PurchasingCompany ») et la fiche AbaNinja de cette entreprise. */
+  readonly purchasingEntity?: {
+    readonly __typename: string;
+    readonly company?: { readonly abaninja: { readonly value: string } | null } | null;
+  } | null;
 }
 
 export interface InvoiceContactData {

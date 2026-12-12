@@ -56,7 +56,7 @@ export async function syncSaleNote(admin: AdminApiContext, shop: string, orderId
   if (!source.ok) return failed(source.error.message);
   const noteDate = todayInZurich(sale.createdAt);
   const deliveryDate = plannedDeliveryDate(source.value.plannedDate, todayInZurich(now));
-  const body = saleNoteBody(source.value.input, { reference: sale.reference, orderName: sale.orderName, noteDate, deliveryDate });
+  const body = saleNoteBody(source.value.input, { reference: sale.reference, orderName: sale.orderName, isTest: sale.isTest, noteDate, deliveryDate });
   if (!body.ok) return failed(body.error.message);
   const updated = await updateDeliveryNote(config.value, sale.noteUuid, { ...body.value, receiver: { addressUuid: sale.addressUuid, companyUuid: sale.companyUuid } });
   if (!updated.ok) return failed(updated.error.message);

@@ -70,7 +70,8 @@ vi.mock("./abaninja-facture.server", async (importOriginal) => ({
 }));
 
 vi.mock("./abaninja-vente.server", () => ({ ensureAbaNinjaSaleInvoice: abaninja.ensureAbaNinjaSaleInvoice }));
-vi.mock("../abaninja/vente-repository.server", () => ({ findSale: abaninja.findSale }));
+vi.mock("../abaninja/vente-repository.server", () => ({ findSale: abaninja.findSale, DIRECT_INVOICE_NOTE_STATE: "sans_bon" }));
+vi.mock("./abaninja-pro.server", () => ({ ensureProViaAbaNinja: async () => null }));
 
 const { ensureInvoice } = await import("./generate.server");
 
@@ -144,7 +145,7 @@ describe("ensureInvoice : commandes d'essai faites dans AbaNinja", () => {
     expect(createdInvoices).toHaveLength(1);
   });
 
-  it("vraie commande à payer : jamais AbaNinja", async () => {
+  it("commande d'un particulier à payer : jamais AbaNinja", async () => {
     orderTags = ["pro"];
     shopifyPayment = { displayFinancialStatus: "PENDING", transactions: [] };
 

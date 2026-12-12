@@ -1,8 +1,8 @@
 import type { AbaNinjaSale } from "@prisma/client";
 import { frenchTypography } from "./trial-typography";
 import { NOTE_TOO_LATE } from "./vente-bon-plan";
-import type { SaleNoteOutcome } from "./vente-bon.server";
-import { NOTE_ERASE_HINT, SALE_ERASE_HINT } from "./vente-errors";
+import type { SaleNoteOutcome } from "./vente-bon-types";
+import { noteCheckHint, NOTE_ERASE_HINT, saleCheckHint } from "./vente-errors";
 
 /** Ce que la fiche commande dit du bon de livraison AbaNinja, et la réponse au bouton qui le crée. Logique pure. */
 
@@ -16,9 +16,14 @@ export interface SaleNoteView {
 /** La commande, vue de sa fiche. */
 export interface SaleNoteOrder {
   readonly isTest: boolean;
-  /** Facturée ou livrée avant les bons de livraison : pas de bon, pas de bouton. */
+  /** Vraie commande d'un pro : elle a son bon et sa facture dans AbaNinja. */
+  readonly isPro: boolean;
+  /** Déjà facturée par l'app (ou essai livré avant les bons) : pas de bon, pas de bouton. */
   readonly tooLate: boolean;
 }
+
+/** Commande d'un pro facturée par l'app (rabais…) : la comptabilité doit quand même la voir. */
+const INVOICED_BY_APP = "La facture de cette commande est faite par l’app, pas dans AbaNinja : reportez-la dans AbaNinja pour la comptabilité.";
 
 export const SALE_NOTE_INTENT = "bon-creer";
 
@@ -36,7 +41,7 @@ function shown(text: string, tone: SaleNoteView["tone"], canCreate = false): Sal
 }
 
 function toCheck(sale: AbaNinjaSale): SaleNoteView {
-  return shown(`Bon de livraison à vérifier dans AbaNinja (référence ${sale.reference}). ${NOTE_ERASE_HINT}`, "warning");
+  return shown(`Bon de livraison à vérifier dans AbaNinja (référence ${sale.reference}). ${noteCheckHint(sale.isTest)}`, "warning");
 }
 
 function stillFresh(since: Date, now: Date): boolean {
@@ -47,7 +52,7 @@ function stillFresh(since: Date, now: Date): boolean {
 function invoiceDoubt(sale: AbaNinjaSale, now: Date): SaleNoteView | null {
   if (sale.invoiceState === "en_cours" && stillFresh(sale.updatedAt, now)) return shown("Facture en cours…", "info");
   if (sale.invoiceState === "en_cours" || sale.invoiceState === "incertaine") {
-    return shown(`Facture à vérifier dans AbaNinja (référence ${sale.reference}). ${SALE_ERASE_HINT}`, "warning");
+    return shown(`Facture à vérifier dans AbaNinja (référence ${sale.reference}). ${saleCheckHint(sale.isTest)}`, "warning");
   }
   if (sale.paymentState !== "incertain") return null;
   const invoice = sale.invoiceNumber === null ? "la facture" : `la facture ${sale.invoiceNumber}`;
@@ -69,17 +74,18 @@ function converted(sale: AbaNinjaSale): SaleNoteView {
 }
 
 function noNoteYet(order: SaleNoteOrder): SaleNoteView | null {
-  if (!order.isTest) return null;
-  if (order.tooLate) return shown(NOTE_TOO_LATE, "info");
+  if (!order.isTest && !order.isPro) return null;
+  if (order.tooLate) return shown(order.isTest ? NOTE_TOO_LATE : INVOICED_BY_APP, "info");
   return shown("Pas encore de bon de livraison dans AbaNinja. Touchez « Créer le bon de livraison » : s’il ne peut pas se faire, l’app dit pourquoi.", "info", true);
 }
 
 /** Un client d'essai resté dans AbaNinja est supprimé par le nouvel essai ; sans nouvel essai possible, par l'effacement. */
 function refusedNote(sale: AbaNinjaSale, order: SaleNoteOrder): SaleNoteView {
   const left = "Le bon de livraison n’a pas pu être fait et son client d’essai est resté dans AbaNinja.";
-  if (sale.companyUuid !== null && order.tooLate) return shown(`${left} ${NOTE_ERASE_HINT}`, "critical");
-  if (sale.companyUuid !== null) return shown(`${left} Touchez « Créer le bon de livraison » pour réessayer : l’app supprime d’abord ce client.`, "critical", true);
-  if (order.tooLate) return shown(NOTE_TOO_LATE, "info");
+  const clientLeft = sale.isTest && sale.companyUuid !== null;
+  if (clientLeft && order.tooLate) return shown(`${left} ${NOTE_ERASE_HINT}`, "critical");
+  if (clientLeft) return shown(`${left} Touchez « Créer le bon de livraison » pour réessayer : l’app supprime d’abord ce client.`, "critical", true);
+  if (order.tooLate) return shown(sale.isTest ? NOTE_TOO_LATE : INVOICED_BY_APP, "info");
   return shown("Le bon de livraison n’a pas pu être fait. Touchez « Créer le bon de livraison » pour réessayer et voir pourquoi.", "critical", true);
 }
 
@@ -112,7 +118,7 @@ export function saleNoteActionResult(outcome: SaleNoteOutcome): SaleNoteActionRe
     case "deja_fait":
       return answer(true, "Cette commande a déjà son bon de livraison.");
     case "pas_concernee":
-      return answer(false, "Seules les commandes d’essai (étiquette « fictif ») ont un bon dans AbaNinja pour l’instant.");
+      return answer(false, "Seules les commandes des pros ont un bon de livraison dans AbaNinja.");
     default:
       return answer(false, outcome.message);
   }

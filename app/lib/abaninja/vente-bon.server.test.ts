@@ -66,8 +66,8 @@ beforeEach(() => {
 });
 
 describe("bon de livraison AbaNinja à l'arrivée d'une commande", () => {
-  it("laisse une vraie commande de côté, sans rien demander à AbaNinja", async () => {
-    orderFound([], ["pro"]);
+  it("laisse de côté la commande d'un particulier, sans rien demander à AbaNinja", async () => {
+    orderFound([], []);
     expect(await createSaleNoteForOrder(ADMIN, SHOP, ORDER, NOW)).toEqual({ kind: "pas_concernee" });
     expect(deps.claimSale).not.toHaveBeenCalled();
     expect(deps.createAddress).not.toHaveBeenCalled();

@@ -38,7 +38,7 @@ export interface PrivatePaid {
 /** Pourquoi la commande n'a pas de facture de particulier dans AbaNinja ; null : elle en a une. */
 export function privateInvoiceSkip(facts: PrivateOrderFacts): string | null {
   if (isTestOrder(facts.orderTags, facts.customerTags)) return "c’est une commande d’essai : sa facture naît de son bon de livraison AbaNinja.";
-  if (isProOrder(facts)) return "c’est la commande d’un professionnel : il reçoit sa facture de l’app.";
+  if (isProOrder(facts)) return "c’est la commande d’un professionnel : sa facture naît de son bon de livraison.";
   if (facts.financialStatus !== PAID_STATUS) return "la commande n’est pas encore entièrement payée.";
   return null;
 }

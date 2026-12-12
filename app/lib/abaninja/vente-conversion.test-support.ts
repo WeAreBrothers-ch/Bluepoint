@@ -46,8 +46,8 @@ function valueOf<T>(result: Result<T, Error>): T {
 }
 
 const INPUT = validateInvoiceInput(FACTURE_EXEMPLE);
-export const NOTE_BODY = valueOf(saleNoteBody(INPUT, { reference: REF, orderName: "#1042", noteDate: "2026-11-19", deliveryDate: "2026-11-20" }));
-export const INVOICE_BODY = valueOf(saleInvoiceBody(INPUT, { reference: REF, orderName: "#1042", deliveryDate: "2026-11-20" }));
+export const NOTE_BODY = valueOf(saleNoteBody(INPUT, { reference: REF, isTest: true, orderName: "#1042", noteDate: "2026-11-19", deliveryDate: "2026-11-20" }));
+export const INVOICE_BODY = valueOf(saleInvoiceBody(INPUT, { reference: REF, isTest: true, orderName: "#1042", deliveryDate: "2026-11-20" }));
 export const PAID: SalePayment = { amountChf: 1551, paymentDate: "2026-11-18", paymentType: "DEBIT_CREDIT_CARD", info: "Payée dans Shopify (shopify_payments)" };
 
 export function request(payment: SalePayment | null = null, sale: AbaNinjaSale = SALE): SaleConversionRequest {

@@ -5,7 +5,7 @@ import { todayInZurich } from "../abaninja/invoice-status";
 import { getInvoice } from "../abaninja/invoices.server";
 import { plannedDeliveryDate, saleNoteBody } from "../abaninja/vente-bon-plan";
 import { convertSaleNote, resumeSaleInvoice, type SaleConversionRequest } from "../abaninja/vente-conversion.server";
-import { RETRY_HINT, SALE_ERASE_HINT } from "../abaninja/vente-errors";
+import { RETRY_HINT, saleCheckHint } from "../abaninja/vente-errors";
 import { STALE_MS } from "../abaninja/vente-essai-resume";
 import { paymentTypeOf } from "../abaninja/vente-paiement";
 import { saleInvoiceBody } from "../abaninja/vente-plan";
@@ -18,7 +18,7 @@ import type { EnsuredInvoice } from "./ensured";
 import { InvoiceError } from "./errors";
 
 /**
- * « J'ai livré » sur une commande d'essai dont le bon est dans AbaNinja : la facture naît du bon (qui devient
+ * « J'ai livré » sur une commande (d'un pro, ou d'essai) dont le bon est dans AbaNinja : la facture naît du bon (qui devient
  * réglé), et l'app en garde une copie pour qu'Eliott l'envoie. Rien n'est envoyé à personne ici.
  */
 
@@ -38,11 +38,11 @@ function blockedBy(sale: AbaNinjaSale, now: Date): InvoiceError | null {
     return new InvoiceError("abaninja_incertain", ["La facture de ce bon est déjà en train d’être faite. Attendez une minute, puis rechargez la page."]);
   }
   if (sale.invoiceState !== null) {
-    return new InvoiceError("abaninja_incertain", [`La facture du bon de livraison est à vérifier dans AbaNinja (référence ${sale.reference}).`, SALE_ERASE_HINT]);
+    return new InvoiceError("abaninja_incertain", [`La facture du bon de livraison est à vérifier dans AbaNinja (référence ${sale.reference}).`, saleCheckHint(sale.isTest)]);
   }
   if (sale.noteState === "cree") return null;
   if (sale.noteState === "annule") return new InvoiceError("abaninja_echec", ["Le bon de livraison de cette commande est annulé dans AbaNinja : pas de facture."]);
-  return new InvoiceError("abaninja_incertain", [`Le bon de livraison est à vérifier dans AbaNinja (référence ${sale.reference}) : la facture attend.`, SALE_ERASE_HINT]);
+  return new InvoiceError("abaninja_incertain", [`Le bon de livraison est à vérifier dans AbaNinja (référence ${sale.reference}) : la facture attend.`, saleCheckHint(sale.isTest)]);
 }
 
 /**
@@ -68,7 +68,7 @@ interface RequestParts {
 
 function requestOf({ sale, lines, ctx, paid, datedFromAbaNinja }: RequestParts): Result<SaleConversionRequest, InvoiceError> {
   const noteDate = todayInZurich(sale.createdAt);
-  const meta = { reference: sale.reference, orderName: sale.orderName };
+  const meta = { reference: sale.reference, orderName: sale.orderName, isTest: sale.isTest };
   const note = saleNoteBody(lines, { ...meta, noteDate, deliveryDate: plannedDeliveryDate(ctx.deliveryDate, noteDate) });
   const invoice = saleInvoiceBody(lines, { ...meta, deliveryDate: ctx.deliveryDate });
   if (!note.ok) return failure(new InvoiceError("abaninja_echec", [note.error.message]));

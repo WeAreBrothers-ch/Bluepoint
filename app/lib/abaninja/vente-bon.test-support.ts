@@ -10,7 +10,7 @@ export const ORDER = parseGid("gid://shopify/Order/1042", "Order") ?? expect.unr
 export const NOW = new Date("2026-11-19T11:05:30Z");
 export const NOTE = "66666666-6666-4666-8666-666666666666";
 export const RECEIVER = { addressUuid: "22222222-2222-4222-8222-222222222222", companyUuid: "33333333-3333-4333-8333-333333333333" };
-export const SALE = { orderId: ORDER, reference: "BP-ESSAI-CMD-1042-20261119-110530", noteState: "en_cours", addressUuid: null, companyUuid: null };
+export const SALE = { orderId: ORDER, isTest: true, reference: "BP-ESSAI-CMD-1042-20261119-110530", noteState: "en_cours", addressUuid: null, companyUuid: null };
 
 export interface FulfillmentFixture {
   readonly status: string;

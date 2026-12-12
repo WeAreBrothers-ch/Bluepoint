@@ -10,6 +10,7 @@ import { DIRECT_INVOICE_NOTE_STATE, findSale, type AbaNinjaSale } from "../abani
 import { logError } from "../core/logger.server";
 import type { Result } from "../core/result";
 import { isTestOrder } from "../factures/abaninja-lines";
+import { isProOrder } from "../factures/pro-order";
 import { findInvoiceByOrder, listInvoices } from "../factures/repository.server";
 import { channelsByCustomer, invoiceShortcuts } from "../factures/shortcuts.server";
 import type { IsoDate } from "../metafields/definitions";
@@ -36,7 +37,7 @@ export interface OrderPageData {
   readonly detail: OrderDetail | null;
   readonly change: OrderChangeData | null;
   readonly invoice: InvoiceRef | null;
-  /** Bon de livraison AbaNinja (commandes d'essai pour l'instant) ; null si la commande n'en a pas besoin. */
+  /** Bon de livraison AbaNinja (commandes des pros et d'essai) ; null si la commande n'en a pas besoin. */
   readonly saleNote: SaleNoteView | null;
   /** Facture payée d'un particulier dans AbaNinja (comptabilité) ; null si la commande n'en a pas besoin. */
   readonly privateInvoice: PrivateInvoiceView | null;
@@ -64,10 +65,11 @@ export async function loadOrderPage(admin: AdminApiContext, shop: string, numeri
     loadCompleteSettings(shop),
     findSale(orderId),
   ]);
-  const order: SaleNoteOrder = {
-    isTest: isTestOrder(node.tags ?? [], node.customer?.tags),
-    tooLate: tooLateForNote({ hasInvoice: stored !== null, fulfillments: node.fulfillments }),
-  };
+  const isTest = isTestOrder(node.tags ?? [], node.customer?.tags);
+  const isPro = isProOrder({ customerTags: node.customer?.tags ?? [], purchasingEntityType: node.purchasingEntity?.__typename ?? null });
+  // La commande d'un pro livrée sans bon peut encore le recevoir ; un essai, non.
+  const tooLate = isTest ? tooLateForNote({ hasInvoice: stored !== null, fulfillments: node.fulfillments }) : stored !== null;
+  const order: SaleNoteOrder = { isTest, isPro, tooLate };
   const saleNote = saleNoteOf(sale, orderId, order, now);
   const privateInvoice = privateInvoiceOf(sale, node, now);
   const detail = toOrderDetail(node, terms.get(orderId) ?? null, today);

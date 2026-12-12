@@ -23,13 +23,13 @@ export interface SaleInvoicePlan extends TestClient {
 /** Corps de la facture d'une commande livrée, sous une référence donnée (celle de l'essai ou celle du bon). */
 export function saleInvoiceBody(
   input: InvoiceInput,
-  meta: { readonly reference: string; readonly orderName: string; readonly deliveryDate: string },
+  meta: { readonly reference: string; readonly orderName: string; readonly deliveryDate: string; readonly isTest: boolean },
 ): Result<SaleInvoiceBody, Error> {
   const positions = salePositions(input);
   if (!positions.ok) return positions;
   return success({
     reference: meta.reference,
-    title: `Facture ${meta.orderName} (essai)`.slice(0, 75),
+    title: `Facture ${meta.orderName}${meta.isTest ? " (essai)" : ""}`.slice(0, 75),
     currencyCode: "CHF",
     invoiceDate: input.issueDate,
     dueDate: input.dueDate,
@@ -44,7 +44,7 @@ export function saleInvoiceBody(
 export function planTestSaleInvoice(input: InvoiceInput, now: Date, forPro: boolean): Result<SaleInvoicePlan, Error> {
   const stamp = saleStamp(now);
   const reference = testReference(SALE_TEST_PREFIX, input, stamp);
-  const invoice = saleInvoiceBody(input, { reference, orderName: orderNameOf(input), deliveryDate: input.deliveryDate });
+  const invoice = saleInvoiceBody(input, { reference, isTest: true, orderName: orderNameOf(input), deliveryDate: input.deliveryDate });
   if (!invoice.ok) return invoice;
   return success({ reference, ...testClientOf(input, forPro, stamp, "essai-fact"), invoice: invoice.value });
 }

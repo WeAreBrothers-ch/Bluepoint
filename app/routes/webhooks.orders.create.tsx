@@ -7,8 +7,8 @@ import { readOrderCreated } from "../lib/webhooks/payloads";
 
 /**
  * Nouvelle commande : les attributs de livraison du panier (date souhaitée, date limite, mode)
- * sont recopiés dans les métachamps `$app` pour l'agenda et les filtres de l'admin. Ensuite, une
- * commande d'essai reçoit son bon de livraison AbaNinja, fait après la réponse (jour prévu déjà copié).
+ * sont recopiés dans les métachamps `$app` pour l'agenda et les filtres de l'admin. Ensuite, la
+ * commande d'un pro (ou d'essai) reçoit son bon de livraison AbaNinja, fait après la réponse (jour prévu déjà copié).
  * Réponse 200 rapide ; 500 seulement si Shopify n'a pas répondu, pour qu'il renvoie
  * le webhook (le traitement est idempotent, le bon ne se fait qu'une fois).
  */

@@ -99,7 +99,8 @@ function positionsOf(input: InvoiceInput, vatPercentage: number): SalePosition[]
     unitPrice: line.unitPriceCents / 100,
     vatPercentage,
   }));
-  if (input.shipping === undefined) return wines;
+  // Livraison offerte : pas de ligne à 0.00 dans AbaNinja.
+  if (input.shipping === undefined || input.shipping.amountCents === 0) return wines;
   const { label, amountCents } = input.shipping;
   return [...wines, { positionNumber: wines.length + 1, description: label, quantity: 1, unitPrice: amountCents / 100, vatPercentage }];
 }

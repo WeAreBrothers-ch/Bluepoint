@@ -1,4 +1,6 @@
 import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
+import { proPaymentByHand } from "../abaninja/pro-paiement.server";
+import { frenchTypography } from "../abaninja/trial-typography";
 import { logError } from "../core/logger.server";
 import { isFacturesIntent, type FacturesActionResult } from "./list-item";
 import { parseEditedEmail, type EditedEmail } from "./message-input";
@@ -28,7 +30,9 @@ async function markPaid(admin: AdminApiContext, shop: string, invoiceId: string,
     logError("Paiement non enregistré dans Shopify", paid.error, { invoiceId });
     return failed(invoiceId, "Le paiement n’a pas pu être noté. Réessayez dans un instant.");
   }
-  return { ok: true, invoiceId, message: `C’est noté\u202F: facture ${invoice.number} payée (${PAYMENT_METHOD_LABELS[method]}).` };
+  const inAbaNinja = await proPaymentByHand(invoice.orderId, method);
+  const extra = inAbaNinja === null ? "" : ` ${frenchTypography(inAbaNinja)}`;
+  return { ok: true, invoiceId, message: `C’est noté\u202F: facture ${invoice.number} payée (${PAYMENT_METHOD_LABELS[method]}).${extra}` };
 }
 
 /**
