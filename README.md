@@ -49,8 +49,8 @@ Elle sert à l’équipe, pas aux clients :
   (`customerUpdate`, puis `customerAddressUpdate` / `customerAddressCreate`) ; « Prendre une commande »
   ouvre le formulaire avec le client déjà choisi (`/app/commande?client=…`). « Comptes pro » (`/app/pros`) est
   atteint depuis la page Clients.
-- **Stock** (`/app/stock`) : bouteilles disponibles, en cave et réservées par vin, « Ajouter des
-  bouteilles » (`inventoryAdjustQuantities`, raison `received`) et « Corriger le nombre »
+- **Stock** (`/app/stock`) : bouteilles disponibles, en cave et réservées par vin, « Ajouter »
+  (`inventoryAdjustQuantities`, raison `received`) et « Corriger »
   (`inventorySetQuantities` sur `on_hand`), avec contrôle de la quantité attendue et clé
   d’idempotence. Autorisation `write_inventory`. « Modifier le prix » (`productVariantsBulkUpdate`). « Nouveau vin » : produit actif à variante unique
   créé par `productSet` (prix, stock au dépôt), mis en vente sur les mêmes canaux que les autres vins
@@ -101,9 +101,18 @@ L’app s’ouvre aussi dans l’application Shopify du téléphone, et elle est
   quand on touche un champ ; clavier « @ » pour les e-mails.
 - **Prendre une commande** : seul le prix du client choisi (pro ou particulier), à la bouteille et au carton ; pas de
   case grise sans photo ; les 6 premiers vins puis « Voir tous les vins » (un vin choisi reste toujours visible) ;
-  −, nombre de cartons, + et corbeille sur une seule ligne.
-- **Stock** : « Ajouter des cartons » et « Corriger le nombre » visibles ; photo, fiche, prix et retrait de la vente
-  rangés sous « Photo, fiche, prix… ». Raccourcis « + 1 carton … + 1 palette » deux par ligne.
+  −, nombre de cartons et + sur une ligne, le compte en bouteilles et la corbeille dessous (à côté du « + », la corbeille
+  le recouvrait sur un petit téléphone). Le champ « nombre de cartons » est `CartonField` : celui de Polaris ajoute
+  ses propres − et + sur un téléphone.
+- **Barre du total** (`app/components/mobile/OrderBar.tsx`, téléphone seulement) : dès qu’un vin est choisi, le total et
+  le bouton vers la suite (« Choisir le client », puis « Continuer ») restent en bas de l’écran, à la place du menu.
+  Elle n’enregistre jamais : elle mène au récapitulatif, où se trouve « Enregistrer la commande ».
+- **Menu du bas** (`app/components/mobile/BottomNav.tsx`, téléphone seulement) : les cinq pages sous le pouce. Il partage
+  sa liste avec le menu de Shopify (`app/lib/menu.ts`) et s’efface quand le clavier est ouvert. Styles : `app/mobile-style.ts`.
+- **Livraisons** : « Itinéraire » et « Appeler » sur chaque carte à livrer, sans ouvrir « Détails ».
+- **Stock** : les vins à recommander et les 10 premiers, puis « Voir tous les vins » ; « Ajouter » et « Corriger » côte à
+  côte ; photo, fiche, prix et retrait de la vente rangés sous « Photo, fiche, prix… ».
+  Raccourcis « + 1 carton … + 1 palette » deux par ligne.
 - **Partout** : numéros de téléphone jamais coupés, icône toujours à côté du nom, aide des recherches sous le champ,
   liens transformés en boutons faciles à toucher, pas de badge qui répète le mode de livraison.
 - **Litres vendus** : les tableaux défilent de côté s’ils sont trop larges ; « Vin par vin » range la sorte, le pays et

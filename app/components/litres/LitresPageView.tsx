@@ -1,6 +1,7 @@
 import { TITRES } from "../../lib/titres";
 import { formatBottles, formatLiters } from "../../lib/litres/report";
 import type { LitresPageData } from "../../lib/litres/report.server";
+import { BackLink } from "../BackLink";
 import { CategoryTable, LITRES_TABLE_STYLE, MonthTable, WineTable } from "./LitresTables";
 import { IncompleteWines } from "./IncompleteWines";
 
@@ -24,9 +25,7 @@ export function LitresPageView({ data }: { readonly data: LitresPageData }) {
     <s-page heading={TITRES.litres} inlineSize="base">
       <style>{LITRES_TABLE_STYLE}</style>
       {/* La page n'est plus dans le menu : on y vient depuis « Stock », on y retourne d'un toucher. */}
-      <s-button slot="secondary-actions" href="/app/stock">
-        {`Retour au ${TITRES.vins.toLowerCase()}`}
-      </s-button>
+      <BackLink href="/app/stock">{`Retour au ${TITRES.vins.toLowerCase()}`}</BackLink>
       {report === null ? null : (
         <s-button slot="primary-action" variant="primary" icon="print" href={`/app/litres/feuille?annee=${year}`}>
           Feuille à imprimer

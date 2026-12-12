@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import { BackLink } from "../components/BackLink";
 import { AutomationFields, PaymentFields, SellerFields } from "../components/reglages/SettingsFields";
 import { logError } from "../lib/core/logger.server";
 import { toFormValues, type SettingsActionResult, type SettingsFormValues } from "../lib/reglages/form-values";
@@ -54,9 +55,7 @@ export default function ReglagesPage() {
   return (
     <s-page heading={TITRES.entreprise} inlineSize="base">
       {/* La page n'est plus dans le menu : on y vient depuis « Factures », on y retourne d'un toucher. */}
-      <s-button slot="secondary-actions" href="/app/factures">
-        {`Retour aux ${TITRES.factures.toLowerCase()}`}
-      </s-button>
+      <BackLink href="/app/factures">{`Retour aux ${TITRES.factures.toLowerCase()}`}</BackLink>
       {result?.ok ? <s-banner tone="success" heading="C’est enregistré." /> : null}
       {result !== undefined && !result.ok ? <s-banner tone="critical" heading={result.message} /> : null}
       {!complete && result === undefined ? (

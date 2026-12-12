@@ -3,7 +3,9 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useLoaderData, useSearchParams } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { OrderChangeSection, OrderEditor } from "../components/commandes/OrderChange";
+import { BackLink } from "../components/BackLink";
+import { OrderChangeSection } from "../components/commandes/OrderChange";
+import { OrderEditor } from "../components/commandes/OrderEditor";
 import { OrderCustomer, OrderWines } from "../components/commandes/OrderSections";
 import { OrderSummary } from "../components/commandes/OrderSummary";
 import { AbaNinjaLine } from "../components/commandes/AbaNinjaLine";
@@ -51,9 +53,7 @@ export default function CommandePage() {
 
   return (
     <s-page heading={detail === null ? "Commande" : `Commande ${detail.task.name}`} inlineSize="base">
-      <s-button slot="secondary-actions" href={back.href}>
-        {back.label}
-      </s-button>
+      <BackLink href={back.href}>{back.label}</BackLink>
       {detail === null ? (
         <s-banner tone="warning" heading={data.problem ?? "Cette commande n’existe pas."}>
           <s-button href={back.href}>{back.label}</s-button>

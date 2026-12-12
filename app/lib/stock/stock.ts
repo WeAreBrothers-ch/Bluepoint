@@ -7,7 +7,7 @@ import { parseGid } from "../shopify/ids";
 
 /**
  * Stock des vins : ce qui reste à vendre, ce qui est réservé pour des commandes pas encore livrées,
- * et les changements demandés (« Ajouter des cartons », « Corriger le nombre »). Logique pure.
+ * et les changements demandés (« Ajouter » des cartons, « Corriger » le nombre). Logique pure.
  * La boutique a un seul dépôt : on lit et on change le stock du premier emplacement de chaque vin.
  */
 

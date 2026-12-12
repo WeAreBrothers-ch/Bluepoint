@@ -2,13 +2,14 @@ import { orderHref } from "../../lib/navigation";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import type { AgendaActionResult } from "../../lib/agenda/action-result";
-import { addressText, directionsUrl, phoneDisplay, phoneHref } from "../../lib/agenda/contact";
+import { addressText, directionsUrl, phoneDisplay } from "../../lib/agenda/contact";
 import { bottleCountText, cardDateLine, modeLabel, paymentBadge } from "../../lib/agenda/labels";
 import type { InvoiceRef, ScheduledTask } from "../../lib/agenda/types";
 import { formatChf } from "../../lib/format/money";
 import type { IsoDate } from "../../lib/metafields/definitions";
 import { gidToNumericId } from "../../lib/shopify";
 import { ClientCard } from "../ClientCard";
+import { ContactButtons } from "../ContactButtons";
 import { FILL } from "../fill";
 import { ClientKindBadge, clientKind } from "../ClientKindBadge";
 import { IconHeading } from "../IconHeading";
@@ -27,37 +28,23 @@ interface TaskCardProps {
   readonly today: IsoDate;
 }
 
-export function ContactButtons({ task }: { readonly task: ScheduledTask }) {
-  // Retrait : le client vient au dépôt, son adresse et l'itinéraire ne servent à rien.
+/** Retrait : le client vient au dépôt. Poste : le colis part. Dans les deux cas, pas d'itinéraire. */
+export function TaskContactButtons({ task }: { readonly task: ScheduledTask }) {
+  const goesThere = task.mode !== "retrait" && task.mode !== "poste";
+  return <ContactButtons phone={task.phone} directions={goesThere ? directionsUrl(task) : null} />;
+}
+
+/** L'adresse et le numéro, à lire ou à copier. Pour un retrait, l'adresse du client ne sert à rien. */
+export function ContactText({ task }: { readonly task: ScheduledTask }) {
   const pickup = task.mode === "retrait";
   const address = pickup ? null : addressText(task);
-  // Poste : le colis part, on n'y va pas. On garde l'adresse et le téléphone, sans itinéraire.
-  const directions = pickup || task.mode === "poste" ? null : directionsUrl(task);
-  const call = phoneHref(task.phone);
   if (address === null && task.phone === null) {
     return pickup ? null : <s-text color="subdued">Pas d’adresse ni de téléphone sur cette commande.</s-text>;
   }
-  const buttons = [
-    directions === null ? null : (
-      <s-button key="route" href={directions} target="_blank" icon="location">
-        Itinéraire
-      </s-button>
-    ),
-    call === null || task.phone === null ? null : (
-      <s-button key="call" href={call} target="_blank" icon="phone" accessibilityLabel={`Appeler le ${phoneDisplay(task.phone)}`}>
-        {phoneDisplay(task.phone)}
-      </s-button>
-    ),
-  ].filter((button) => button !== null);
-  // L'adresse seule ; le numéro est écrit dans le bouton « Appeler » (un toucher le compose).
   return (
     <s-stack direction="block" gap="small-200">
       {address === null ? null : <s-text>{address}</s-text>}
-      {buttons.length === 0 ? null : (
-        <s-stack direction="inline" gap="small-200">
-          {buttons}
-        </s-stack>
-      )}
+      {task.phone === null ? null : <s-text>{phoneDisplay(task.phone)}</s-text>}
     </s-stack>
   );
 }
@@ -87,8 +74,8 @@ function summaryLine(task: ScheduledTask): string {
 }
 
 /**
- * Une livraison, en court : qui, où, combien, si c'est payé, la remarque, puis LE bouton à toucher.
- * « Détails » ouvre sur place le reste (personne à demander, date limite, adresse, itinéraire, téléphone,
+ * Une livraison, en court : qui, où, combien, si c'est payé, la remarque, « Itinéraire » et « Appeler »,
+ * puis LE bouton à toucher. « Détails » ouvre sur place le reste (personne à demander, date limite, adresse,
  * vins, changer le jour, voir la commande) : rien n'est perdu, mais la liste reste courte sur un téléphone.
  */
 export function TaskCard({ task, invoice, today }: TaskCardProps) {
@@ -143,11 +130,13 @@ export function TaskCard({ task, invoice, today }: TaskCardProps) {
               </s-text>
             )}
             {/* Une fois livrée, l'adresse et l'itinéraire ne servent plus. */}
-            {delivered ? null : <ContactButtons task={task} />}
+            {delivered ? null : <ContactText task={task} />}
             {delivered ? null : <WineList task={task} />}
           </s-stack>
         </s-box>
       ) : null}
+      {/* Y aller et appeler : les deux gestes du livreur, sans ouvrir « Détails ». */}
+      {delivered ? null : <TaskContactButtons task={task} />}
       <TaskActions
         task={task}
         invoice={invoice}
@@ -159,7 +148,7 @@ export function TaskCard({ task, invoice, today }: TaskCardProps) {
       {result === undefined ? null : <ActionFeedback result={result} />}
       <s-grid gridTemplateColumns="minmax(0, 1fr)">
         <s-button {...FILL} variant="tertiary" icon={open ? "chevron-up" : "chevron-down"} onClick={() => setOpen((value) => !value)}>
-          {open ? "Moins de détails" : delivered ? "Détails" : "Détails : adresse, téléphone, vins"}
+          {open ? "Moins de détails" : delivered ? "Détails" : "Détails : adresse, vins"}
         </s-button>
       </s-grid>
     </ClientCard>

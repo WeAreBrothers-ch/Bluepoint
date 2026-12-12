@@ -1,0 +1,2 @@
+# ID | fichier concerné (ou *) | raison et source
+CT-20 | mobile-style.ts | Inter est la police de l'admin Shopify, où l'app est affichée : la barre du bas et les onglets doivent être écrits comme les composants Polaris qui les entourent.

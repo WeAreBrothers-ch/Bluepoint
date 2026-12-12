@@ -5,12 +5,16 @@ import { filterStock, sortByUrgency, stockSummary, type StockItem, type StockSum
 import type { RetiredWine, RetireResult } from "../../lib/stock/retire";
 import type { StockPageData } from "../../lib/stock/stock.server";
 import { EmptyState } from "../EmptyState";
+import { FILL } from "../fill";
 import { NewWineForm } from "./NewWineForm";
 import { RetiredWines } from "./RetiredWines";
 import { StockRow } from "./StockRow";
 import { PageLink } from "../PageLink";
 
 /** Page « Stock » : la partie visible, séparée de la route pour pouvoir être affichée seule (aperçu, tests). */
+
+/** Vins montrés tant qu'on n'a rien cherché : sur un téléphone, 95 vins font une soixantaine d'écrans à faire défiler. */
+const FIRST_WINES = 10;
 
 function SummaryBanner({ summary }: { readonly summary: StockSummary }) {
   if (summary.soldOut.length === 0 && summary.low.length === 0) {
@@ -28,7 +32,12 @@ function SummaryBanner({ summary }: { readonly summary: StockSummary }) {
 
 export function StockPageView({ data }: { readonly data: StockPageData }) {
   const [search, setSearch] = useState("");
-  const shown = useMemo(() => sortByUrgency(filterStock(data.items, search)), [data.items, search]);
+  const [showAll, setShowAll] = useState(false);
+  const matching = useMemo(() => sortByUrgency(filterStock(data.items, search)), [data.items, search]);
+  // Les vins à recommander sont en premier : ils sont toujours tous montrés.
+  const urgent = matching.filter((item) => item.level === "epuise" || item.level === "bas").length;
+  const shown = showAll || search.trim() !== "" ? matching : matching.slice(0, Math.max(FIRST_WINES, urgent));
+  const hidden = matching.length - shown.length;
   const summary = useMemo(() => stockSummary(data.items), [data.items]);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
@@ -106,6 +115,15 @@ export function StockPageView({ data }: { readonly data: StockPageData }) {
               retiring={retiring === item.productId}
             />
           ))}
+          {hidden === 0 ? null : (
+            <s-section>
+              <s-grid gridTemplateColumns="minmax(0, 1fr)">
+                <s-button {...FILL} icon="chevron-down" onClick={() => setShowAll(true)}>
+                  {`Voir tous les vins (encore ${hidden})`}
+                </s-button>
+              </s-grid>
+            </s-section>
+          )}
         </>
       )}
       <RetiredWines wines={data.retired} canRestore={data.canCreateWines} onRestore={restore} restoring={restoring} />

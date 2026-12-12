@@ -1,5 +1,5 @@
 import { proRequestsHeading, TITRES } from "../../lib/titres";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { deletedMessage } from "../../lib/clients/delete";
 import { phoneDisplay, phoneHref } from "../../lib/agenda/contact";
@@ -15,6 +15,8 @@ import { NewCustomerForm } from "../commande/NewCustomerForm";
 import { EmptyState } from "../EmptyState";
 import { FILL } from "../fill";
 import { GroupTitle } from "../GroupTitle";
+import { SearchForm } from "../SearchForm";
+import { Tabs } from "../Tabs";
 
 /** Page « Clients » : retrouver un client, ouvrir sa fiche, en créer un, sans passer par les menus de Shopify. */
 
@@ -48,8 +50,9 @@ function ClientRow({ item }: { readonly item: ClientListItem }) {
       }
     >
       <s-stack direction="block" gap="small-200">
-        {/* L'essentiel seulement : où il habite et ce qu'il a commandé. Téléphone dans « Appeler », e-mail sur sa fiche. */}
+        {/* L'essentiel seulement : où il habite, son numéro et ce qu'il a commandé. L'e-mail est sur sa fiche. */}
         {place === null ? <s-text color="subdued">Pas d’adresse enregistrée</s-text> : <s-text>{place}</s-text>}
+        {customer.phone === null ? null : <s-text>{phoneDisplay(customer.phone)}</s-text>}
         <s-text type="strong">{clientStats(item)}</s-text>
       </s-stack>
       <s-stack direction="block" gap="small-200">
@@ -58,16 +61,22 @@ function ClientRow({ item }: { readonly item: ClientListItem }) {
             Voir la fiche
           </s-button>
         </s-grid>
-        <s-stack direction="inline" gap="small-100 base" alignItems="center">
-          <s-button variant="tertiary" icon="order" href={`/app/commande?client=${gidToNumericId(customer.id)}`}>
-            Prendre une commande
+        <s-grid gridTemplateColumns={call === null ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)"} gap="small-200">
+          <s-button
+            {...FILL}
+            variant="tertiary"
+            icon="plus"
+            href={`/app/commande?client=${gidToNumericId(customer.id)}`}
+            accessibilityLabel={`Prendre une commande pour ${company ?? customer.displayName}`}
+          >
+            Commande
           </s-button>
           {call === null || customer.phone === null ? null : (
-            <s-button variant="tertiary" icon="phone" href={call} target="_blank" accessibilityLabel={`Appeler le ${phoneDisplay(customer.phone)}`}>
-              {phoneDisplay(customer.phone)}
+            <s-button {...FILL} variant="tertiary" icon="phone" href={call} target="_blank" accessibilityLabel={`Appeler le ${phoneDisplay(customer.phone)}`}>
+              Appeler
             </s-button>
           )}
-        </s-stack>
+        </s-grid>
       </s-stack>
     </ClientCard>
   );
@@ -78,12 +87,7 @@ export function ClientsPageView({ data }: { readonly data: ClientsPageData }) {
   const [params] = useSearchParams();
   const deleted = params.get("supprime");
   const navigate = useNavigate();
-  const [term, setTerm] = useState(data.term);
   const [creating, setCreating] = useState(false);
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    void navigate(clientsHref(data.tab, term));
-  };
   const created = useCallback((customer: CustomerOption) => void navigate(clientHref(customer)), [navigate]);
   const searching = data.term !== "";
   const none = data.items.length === 0;
@@ -110,29 +114,18 @@ export function ClientsPageView({ data }: { readonly data: ClientsPageData }) {
       {creating ? <NewCustomerForm initial={EMPTY_NEW_CUSTOMER} onCreated={created} onCancel={() => setCreating(false)} /> : null}
       <s-section>
         <s-stack direction="block" gap="base">
-          <form onSubmit={search}>
-            <s-stack direction="block" gap="small-200">
-              <s-search-field
-                label="Chercher un client"
-                placeholder="Ex. Monnier"
-                details="Nom, entreprise, ville, téléphone ou e-mail"
-                value={term}
-                onInput={(event) => setTerm(event.currentTarget.value)}
-              />
-              <s-grid gridTemplateColumns="minmax(0, 1fr)">
-                <s-button {...FILL} type="submit" icon="search">
-                  Chercher
-                </s-button>
-              </s-grid>
-            </s-stack>
-          </form>
-          <s-grid gridTemplateColumns={`repeat(${CLIENTS_TABS.length}, minmax(0, 1fr))`} gap="small-200">
-            {CLIENTS_TABS.map((tab) => (
-              <s-button key={tab.id} {...FILL} href={clientsHref(tab.id, data.term)} variant="secondary" {...(tab.id === data.tab ? { icon: "check" as const } : {})}>
-                {tab.label}
-              </s-button>
-            ))}
-          </s-grid>
+          <SearchForm
+            label="Chercher un client"
+            placeholder="Ex. Monnier"
+            hint="Nom, entreprise, ville, téléphone ou e‑mail"
+            initialTerm={data.term}
+            onSearch={(term) => void navigate(clientsHref(data.tab, term))}
+          />
+          <Tabs
+            label="Clients affichés"
+            tabs={CLIENTS_TABS.map((tab) => ({ id: tab.id, label: tab.label, href: clientsHref(tab.id, data.term) }))}
+            current={data.tab}
+          />
         </s-stack>
       </s-section>
       {data.loadError === null ? null : <s-banner tone="critical" heading={data.loadError} />}

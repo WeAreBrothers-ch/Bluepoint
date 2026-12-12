@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useFetcher } from "react-router";
-import { addressText, directionsUrl, phoneDisplay, phoneHref } from "../../lib/agenda/contact";
+import { directionsUrl, phoneDisplay } from "../../lib/agenda/contact";
 import { clientStats } from "./ClientsPageView";
 import type { ClientPageData } from "../../lib/clients/detail.server";
 import type { NewCustomerValues } from "../../lib/commande/new-customer";
 import type { ClientEditResult } from "../../routes/app.clients.$id";
+import { BackLink } from "../BackLink";
 import { ClientCard } from "../ClientCard";
 import { ClientKindBadge, clientKind } from "../ClientKindBadge";
+import { ContactButtons } from "../ContactButtons";
 import { OrderCard } from "../commandes/OrdersPageView";
 import { ClientInvoices } from "./ClientInvoices";
 import { DeleteClient } from "./DeleteClient";
@@ -85,9 +87,7 @@ export function ClientPageView({ data, numericId }: { readonly data: ClientPageD
   if (client === null) {
     return (
       <s-page heading="Client" inlineSize="base">
-        <s-button slot="secondary-actions" href="/app/clients">
-          Retour aux clients
-        </s-button>
+        <BackLink href="/app/clients">Retour aux clients</BackLink>
         <s-banner tone="warning" heading={data.problem ?? "Ce client n’existe pas."}>
           <s-button href="/app/clients">Retour aux clients</s-button>
         </s-banner>
@@ -96,14 +96,10 @@ export function ClientPageView({ data, numericId }: { readonly data: ClientPageD
   }
 
   const { customer, company } = client;
-  const call = phoneHref(customer.phone);
   const place =
     customer.address === null
       ? null
       : { street: customer.address.address1?.trim() || null, zip: customer.address.zip?.trim() || null, city: customer.address.city?.trim() || null };
-  const address = place === null ? null : addressText(place);
-  const directions = place === null ? null : directionsUrl(place);
-  const mail = customer.email === null ? null : `mailto:${customer.email}`;
   // Le nom de l'entreprise est déjà dans le bandeau.
   const addressLines = customer.addressLines.filter((line) => line !== company);
 
@@ -112,9 +108,7 @@ export function ClientPageView({ data, numericId }: { readonly data: ClientPageD
       <s-button slot="primary-action" variant="primary" icon="plus" href={`/app/commande?client=${numericId}`}>
         Prendre une commande
       </s-button>
-      <s-button slot="secondary-actions" href="/app/clients">
-        Retour aux clients
-      </s-button>
+      <BackLink href="/app/clients">Retour aux clients</BackLink>
       {saved === null ? null : <s-banner tone="success" heading={saved} />}
       {editing ? (
         <ClientEditForm data={data} numericId={numericId} onDone={done} onCancel={() => setEditing(false)} />
@@ -133,50 +127,15 @@ export function ClientPageView({ data, numericId }: { readonly data: ClientPageD
           }
         >
           <s-stack direction="block" gap="small-200">
-            <s-text type="strong">Adresse</s-text>
             {addressLines.length === 0 ? (
               <s-text tone="caution">Pas d’adresse enregistrée. Ajoutez-la avec « Modifier les coordonnées ».</s-text>
             ) : (
               addressLines.map((line) => <s-text key={line}>{line}</s-text>)
             )}
-            {directions === null || address === null ? null : (
-              <s-stack direction="inline">
-                <s-button icon="location" href={directions} target="_blank">
-                  Itinéraire
-                </s-button>
-              </s-stack>
-            )}
+            {customer.phone === null ? <s-text color="subdued">Pas de téléphone enregistré</s-text> : <s-text>{phoneDisplay(customer.phone)}</s-text>}
+            {customer.email === null ? <s-text color="subdued">Pas d’e-mail enregistré</s-text> : <s-text>{customer.email}</s-text>}
           </s-stack>
-          <s-stack direction="block" gap="small-200">
-            <s-text type="strong">Téléphone</s-text>
-            {call === null || customer.phone === null ? (
-              <s-text color="subdued">Pas de téléphone enregistré</s-text>
-            ) : (
-              <>
-                <s-text>{phoneDisplay(customer.phone)}</s-text>
-                <s-stack direction="inline">
-                  <s-button icon="phone" href={call} target="_blank">
-                    Appeler
-                  </s-button>
-                </s-stack>
-              </>
-            )}
-          </s-stack>
-          <s-stack direction="block" gap="small-200">
-            <s-text type="strong">E-mail</s-text>
-            {mail === null || customer.email === null ? (
-              <s-text color="subdued">Pas d’e-mail enregistré</s-text>
-            ) : (
-              <>
-                <s-text>{customer.email}</s-text>
-                <s-stack direction="inline">
-                  <s-button icon="email" href={mail} target="_blank">
-                    Écrire
-                  </s-button>
-                </s-stack>
-              </>
-            )}
-          </s-stack>
+          <ContactButtons phone={customer.phone} email={customer.email} directions={place === null ? null : directionsUrl(place)} />
           <s-grid gridTemplateColumns="minmax(0, 1fr)">
             <s-button {...FILL} icon="edit" onClick={() => setEditing(true)}>
               Modifier les coordonnées

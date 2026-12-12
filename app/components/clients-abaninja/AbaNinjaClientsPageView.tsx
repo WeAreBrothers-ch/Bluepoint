@@ -1,3 +1,4 @@
+import { BackLink } from "../BackLink";
 import type { AbaNinjaClientsPageData } from "../../lib/clients-abaninja/page-data.server";
 import { pageLevelResult } from "../../lib/clients-abaninja/page-text";
 import type { ComparisonView } from "../../lib/clients-abaninja/view";
@@ -118,9 +119,7 @@ export function AbaNinjaClientsPageView({ data }: { readonly data: AbaNinjaClien
   useResultToast(action.result);
   return (
     <s-page heading={TITRES.clientsAbaninja} inlineSize="base">
-      <s-button slot="secondary-actions" href="/app/clients">
-        Retour aux clients
-      </s-button>
+      <BackLink href="/app/clients">Retour aux clients</BackLink>
       {data.state === "erreur" ? (
         <s-banner tone="critical" heading="La comparaison n’a pas pu être faite">
           <s-stack direction="block" gap="small-200">

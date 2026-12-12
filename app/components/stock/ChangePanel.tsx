@@ -11,10 +11,10 @@ import {
   type StockIntent,
   type StockItem,
 } from "../../lib/stock/stock";
-import { ChoiceButtons } from "../ChoiceButtons";
+import { CHOICE_GRID, ChoiceButtons } from "../ChoiceButtons";
 import { FILL } from "../fill";
 
-/** « Ajouter des cartons » (vin reçu) ou « Corriger le nombre » (après un comptage de la cave), avec confirmation des chiffres étonnants. */
+/** « Ajouter » des cartons (vin reçu) ou « Corriger » le nombre (après un comptage de la cave), avec confirmation des chiffres étonnants. */
 
 interface ChangePanelProps {
   readonly item: StockItem;
@@ -70,9 +70,9 @@ export function ChangePanel({ item, intent, busy, onSubmit, onCancel }: ChangePa
       <s-stack direction="block" gap="base">
         {adding ? (
           <>
-            <s-box maxInlineSize="220px">
+            <s-box maxInlineSize="320px">
               <s-number-field
-                label={"Combien de cartons arrivent\u202F?"}
+                label="Cartons reçus"
                 value={String(fullCartons)}
                 min={0}
                 step={1}
@@ -100,30 +100,33 @@ export function ChangePanel({ item, intent, busy, onSubmit, onCancel }: ChangePa
           </>
         ) : (
           <>
-            <s-grid gridTemplateColumns="minmax(0, 1fr) minmax(0, 1fr)" gap="base" alignItems="end">
-              <s-box>
-                <s-number-field
-                  label="Cartons pleins"
-                  value={String(fullCartons)}
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
-                  onInput={(event) => setFullCartons(parseCount(event.currentTarget.value, MAX_CARTONS))}
-                />
-              </s-box>
-              <s-box>
-                <s-number-field
-                  label="Bouteilles en plus"
-                  value={String(loose)}
-                  min={0}
-                  max={CARTON_SIZE - 1}
-                  step={1}
-                  inputMode="numeric"
-                  details="Cartons entamés"
-                  onInput={(event) => setLoose(parseCount(event.currentTarget.value, CARTON_SIZE - 1))}
-                />
-              </s-box>
-            </s-grid>
+            {/* L'un sous l'autre sur un téléphone : côte à côte, les intitulés étaient coupés (« Ca… », « Bo… »). */}
+            <s-query-container>
+              <s-grid gridTemplateColumns={CHOICE_GRID} gap="base" alignItems="end">
+                <s-box>
+                  <s-number-field
+                    label="Cartons pleins"
+                    value={String(fullCartons)}
+                    min={0}
+                    step={1}
+                    inputMode="numeric"
+                    onInput={(event) => setFullCartons(parseCount(event.currentTarget.value, MAX_CARTONS))}
+                  />
+                </s-box>
+                <s-box>
+                  <s-number-field
+                    label="Bouteilles en plus"
+                    value={String(loose)}
+                    min={0}
+                    max={CARTON_SIZE - 1}
+                    step={1}
+                    inputMode="numeric"
+                    details="Cartons entamés"
+                    onInput={(event) => setLoose(parseCount(event.currentTarget.value, CARTON_SIZE - 1))}
+                  />
+                </s-box>
+              </s-grid>
+            </s-query-container>
             <s-text color="subdued">Comptez aussi les cartons des commandes pas encore livrées.</s-text>
           </>
         )}

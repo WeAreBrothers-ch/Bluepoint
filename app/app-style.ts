@@ -1,3 +1,5 @@
+import { MOBILE_STYLE, PHONE_QUERY } from "./mobile-style";
+
 /**
  * Styles communs à toutes les pages de l'app, posés dans le <head> par `root.tsx`.
  *
@@ -55,5 +57,6 @@ export const APP_STYLE = [
   "html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}",
   "body{zoom:1.15}",
   `:root{${ALL_SCREENS}}`,
-  `@media (pointer:coarse) and (max-width:47.9975em){:root{${PHONE}}}`,
+  `@media ${PHONE_QUERY}{:root{${PHONE}}}`,
+  MOBILE_STYLE,
 ].join("\n");

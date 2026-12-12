@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "re
 import { useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import { BackLink } from "../components/BackLink";
 import { OrderOutcomeBanner } from "../components/commande/OrderOutcomeBanner";
 import { PhoneOrderForm } from "../components/commande/PhoneOrderForm";
 import type { Submission } from "../components/commande/usePhoneOrder";
@@ -58,9 +59,7 @@ export default function NouvelleCommandePage() {
 
   return (
     <s-page heading={TITRES.nouvelleCommande} inlineSize="base">
-      <s-button slot="secondary-actions" href="/app">
-        {`Retour aux ${TITRES.livraisons.toLowerCase()}`}
-      </s-button>
+      <BackLink href="/app">{`Retour aux ${TITRES.livraisons.toLowerCase()}`}</BackLink>
       <s-stack direction="block" gap="base">
         {data.loadError === null ? null : <s-banner tone="critical" heading={data.loadError} />}
         {outcome !== undefined && isDone(outcome) ? <OrderOutcomeBanner outcome={outcome} /> : null}

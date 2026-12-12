@@ -1,13 +1,14 @@
-import { TITRES } from "../lib/titres";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { isRouteErrorResponse, Outlet, useLoaderData, useRouteError, useRouteLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
+import { BottomNav } from "../components/mobile/BottomNav";
 import { ProblemPanel } from "../components/ProblemPage";
 import { readRequiredEnv } from "../lib/core/env.server";
+import { MENU } from "../lib/menu";
 
-/** Coque de l'app intégrée : authentification, App Bridge et menu de navigation. */
+/** Coque de l'app intégrée : authentification, App Bridge et les deux menus (celui de Shopify, et la barre du bas sur téléphone). */
 
 interface AppLoaderData {
   readonly apiKey: string;
@@ -27,11 +28,11 @@ function AppNav() {
         « Toutes les commandes » dans Livraisons (onglet « Toutes »), « Litres vendus » dans Stock,
         « Informations de l'entreprise » dans Factures.
       */}
-      <s-link href="/app">{TITRES.livraisons}</s-link>
-      <s-link href="/app/commande">{TITRES.nouvelleCommande}</s-link>
-      <s-link href="/app/factures">{TITRES.factures}</s-link>
-      <s-link href="/app/stock">{TITRES.vins}</s-link>
-      <s-link href="/app/clients">{TITRES.clients}</s-link>
+      {MENU.map(({ href, label }) => (
+        <s-link key={href} href={href}>
+          {label}
+        </s-link>
+      ))}
     </s-app-nav>
   );
 }
@@ -43,6 +44,7 @@ export default function App() {
     <AppProvider apiKey={apiKey}>
       <AppNav />
       <Outlet />
+      <BottomNav />
     </AppProvider>
   );
 }
@@ -62,6 +64,7 @@ export function ErrorBoundary() {
     <AppProvider apiKey={data.apiKey}>
       <AppNav />
       <ProblemPanel notFound={notFound} />
+      <BottomNav />
     </AppProvider>
   );
 }

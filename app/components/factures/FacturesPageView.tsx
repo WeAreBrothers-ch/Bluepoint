@@ -9,9 +9,9 @@ import {
 import type { FacturesPageData } from "../../lib/factures/page-data.server";
 import { EmptyState } from "../EmptyState";
 import { GroupTitle } from "../GroupTitle";
-import { FILL } from "../fill";
 import { InvoiceCard } from "./InvoiceCard";
 import { PageLink } from "../PageLink";
+import { Tabs, type TabItem } from "../Tabs";
 
 /** Page « Factures » : la partie visible, séparée de la route pour pouvoir être affichée seule (aperçu, tests). */
 
@@ -29,24 +29,12 @@ function SummaryBanner({ summary }: { readonly summary: FacturesSummary }) {
   );
 }
 
-function ViewTabs({ current }: { readonly current: FacturesView }) {
-  return (
-    <s-grid gridTemplateColumns={`repeat(${FACTURES_VIEWS.length}, minmax(0, 1fr))`} gap="small-200">
-      {FACTURES_VIEWS.map((view) => (
-        <s-button
-          key={view.id}
-          {...FILL}
-          href={`/app/factures?vue=${view.id}`}
-          variant="secondary"
-          {...(view.id === current ? { icon: "check" as const } : {})}
-          accessibilityLabel={view.title}
-        >
-          {view.label}
-        </s-button>
-      ))}
-    </s-grid>
-  );
-}
+const TABS: readonly TabItem[] = FACTURES_VIEWS.map((view) => ({
+  id: view.id,
+  label: view.label,
+  title: view.title,
+  href: `/app/factures?vue=${view.id}`,
+}));
 
 const EMPTY_TEXT: Readonly<Record<FacturesView, string>> = {
   a_encaisser: "Aucune facture en attente de paiement.",
@@ -69,7 +57,7 @@ export function FacturesPageView({ data }: { readonly data: FacturesPageData }) 
       <s-section>
         <s-stack direction="block" gap="base">
           <SummaryBanner summary={data.summary} />
-          <ViewTabs current={data.view} />
+          <Tabs label="Factures affichées" tabs={TABS} current={data.view} />
         </s-stack>
       </s-section>
       {data.totalCount === 0 ? (

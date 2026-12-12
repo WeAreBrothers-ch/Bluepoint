@@ -1,6 +1,5 @@
 import { orderHref } from "../../lib/navigation";
 import { TITRES } from "../../lib/titres";
-import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { bottleCountText, modeLabel, type BadgeLabel } from "../../lib/agenda/labels";
 import { isOrdersTab, ORDERS_TABS, ordersHref, type OrderListItem } from "../../lib/commandes/list";
@@ -15,6 +14,7 @@ import { FILL } from "../fill";
 import { GroupTitle } from "../GroupTitle";
 import { PaymentBadges } from "../agenda/TaskBadges";
 import { IconHeading } from "../IconHeading";
+import { SearchForm } from "../SearchForm";
 
 /** Page « Commandes » : retrouver une commande (client, numéro, état) et l'ouvrir dans l'app. */
 
@@ -73,11 +73,6 @@ export function OrderCard({ item, clientId = null }: { readonly item: OrderListI
 
 export function OrdersPageView({ data }: { readonly data: OrdersPageData }) {
   const navigate = useNavigate();
-  const [term, setTerm] = useState(data.term);
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    void navigate(ordersHref(data.tab, term));
-  };
   const searching = data.term !== "";
   const first = data.items.length === 0;
 
@@ -90,22 +85,13 @@ export function OrdersPageView({ data }: { readonly data: OrdersPageData }) {
         <s-stack direction="block" gap="base">
           {/* Les onglets de « Livraisons » : cette page en est l'onglet « Toutes ». */}
           <AgendaTabs current="toutes" />
-          <form onSubmit={search}>
-            <s-stack direction="block" gap="small-200">
-              <s-search-field
-                label="Chercher une commande"
-                placeholder="Ex. Monnier ou 1042"
-                details="Nom du client, entreprise, ville ou numéro de commande"
-                value={term}
-                onInput={(event) => setTerm(event.currentTarget.value)}
-              />
-              <s-grid gridTemplateColumns="minmax(0, 1fr)">
-                <s-button {...FILL} type="submit" icon="search">
-                  Chercher
-                </s-button>
-              </s-grid>
-            </s-stack>
-          </form>
+          <SearchForm
+            label="Chercher une commande"
+            placeholder="Ex. Monnier ou 1042"
+            hint="Nom du client, entreprise, ville ou numéro de commande"
+            initialTerm={data.term}
+            onSearch={(term) => void navigate(ordersHref(data.tab, term))}
+          />
           {/* Une liste déroulante plutôt qu'une deuxième rangée d'onglets sous ceux de « Livraisons ». */}
           <s-select
             label="Afficher"

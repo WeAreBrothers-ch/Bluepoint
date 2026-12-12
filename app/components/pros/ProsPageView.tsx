@@ -1,3 +1,4 @@
+import { BackLink } from "../BackLink";
 import { TITRES } from "../../lib/titres";
 import type { ProsPageData } from "../../lib/pros/page-data.server";
 import { GroupTitle } from "../GroupTitle";
@@ -9,9 +10,7 @@ import { ProRequestCard } from "./ProRequestCard";
 export function ProsPageView({ data }: { readonly data: ProsPageData }) {
   return (
     <s-page heading={TITRES.clientsPro} inlineSize="base">
-      <s-button slot="secondary-actions" href="/app/clients">
-        Retour aux clients
-      </s-button>
+      <BackLink href="/app/clients">Retour aux clients</BackLink>
       {data.canCreate ? null : (
         <s-banner tone="warning" heading="Accepter une demande n’est pas encore activé">
           Les demandes arrivent déjà ici. Pour pouvoir les accepter, appelez la personne qui s’occupe de l’application : elle l’active une

@@ -1,7 +1,8 @@
 import { bottleCountText } from "../../lib/agenda/labels";
 import type { OrderDetail, OrderDetailLine } from "../../lib/commandes/detail";
 import { formatChf } from "../../lib/format/money";
-import { ContactButtons } from "../agenda/TaskCard";
+import { ContactText, TaskContactButtons } from "../agenda/TaskCard";
+import { FILL } from "../fill";
 
 /** Parties de la fiche commande : les vins avec les prix et le total, puis le client. */
 
@@ -62,14 +63,15 @@ export function OrderCustomer({ detail }: { readonly detail: OrderDetail }) {
       <s-stack direction="block" gap="small-200">
         <s-text type="strong">{task.company ?? task.customerName}</s-text>
         {task.company === null ? null : <s-text>{task.customerName}</s-text>}
-        <ContactButtons task={task} />
+        <ContactText task={task} />
         {detail.email === null ? null : <s-text color="subdued">{`E-mail\u202F: ${detail.email}`}</s-text>}
+        <TaskContactButtons task={task} />
         {detail.customerId === null ? null : (
-          <s-stack direction="inline">
-            <s-button icon="person" href={`/app/clients/${detail.customerId}`}>
+          <s-grid gridTemplateColumns="minmax(0, 1fr)">
+            <s-button {...FILL} icon="person" href={`/app/clients/${detail.customerId}`}>
               Voir la fiche du client
             </s-button>
-          </s-stack>
+          </s-grid>
         )}
       </s-stack>
     </s-section>

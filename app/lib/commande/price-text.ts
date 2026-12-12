@@ -1,5 +1,5 @@
 import { formatChf } from "../format/money";
-import { NNBSP } from "../format/typography";
+import { NBSP, NNBSP } from "../format/typography";
 import { CARTON_SIZE, type ProductOption } from "./types";
 
 /** Pour qui sont les prix affichés dans la liste des vins : le client choisi, ou personne encore. */
@@ -20,6 +20,6 @@ export function winePriceText(wine: WinePrices, audience: PriceAudience): string
     return `Bouteille${NNBSP}: ${pro}, ${formatChf(priceCents)} particulier`;
   }
   const unit = audience === "pro" ? (proPriceCents ?? priceCents) : priceCents;
-  const note = audience !== "pro" ? "" : proPriceCents === null ? " (pas de prix pro)" : " (prix pro)";
+  const note = audience !== "pro" ? "" : proPriceCents === null ? ` (pas de prix${NBSP}pro)` : ` (prix${NBSP}pro)`;
   return `${formatChf(unit)} la bouteille · ${formatChf(unit * CARTON_SIZE)} le carton${note}`;
 }

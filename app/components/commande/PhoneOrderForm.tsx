@@ -1,14 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import type { PhoneOrderOutcome } from "../../lib/commande/outcome";
 import type { PhoneOrderErrors } from "../../lib/commande/schema";
 import { computeTotals, stockWarnings } from "../../lib/commande/totals";
 import type { CustomerOption, ProductOption } from "../../lib/commande/types";
+import { formatChf } from "../../lib/format/money";
 import type { IsoDate } from "../../lib/metafields/definitions";
+import { OrderBar } from "../mobile/OrderBar";
 import { CustomerPicker } from "./CustomerPicker";
 import { DeliveryAndPayment } from "./DeliveryFields";
 import { OrderOutcomeBanner } from "./OrderOutcomeBanner";
 import { OrderSummary, type PriceSource } from "./OrderSummary";
 import { ProductList } from "./ProductList";
+import { bottlesText } from "./ProductRow";
 import { usePhoneOrder, type Submission } from "./usePhoneOrder";
 
 /** Prendre une commande, dans l'ordre d'un appel : client, vins, livraison et paiement (déjà remplis), récapitulatif. */
@@ -30,6 +33,9 @@ const NO_ERRORS: PhoneOrderErrors = {};
 export function PhoneOrderForm(props: PhoneOrderFormProps) {
   const order = usePhoneOrder(props.today, props.onSubmit, props.initialCustomer);
   const { state, dispatch } = order;
+  // Où mène la barre du total, sur téléphone : le client s'il manque, sinon la livraison et le récapitulatif.
+  const clientRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
   const errors = props.outcome?.kind === "invalide" ? props.outcome.errors : NO_ERRORS;
   const prices = order.priceResult?.ok ? order.priceResult.prices : null;
 
@@ -60,15 +66,17 @@ export function PhoneOrderForm(props: PhoneOrderFormProps) {
 
   return (
     <s-stack direction="block" gap="base">
-      <CustomerPicker
-        customer={state.customer}
-        b2bLocationId={state.b2bLocationId}
-        products={props.products}
-        error={errors.customerId ?? errors.b2b}
-        onSelect={(customer) => dispatch({ type: "client", customer })}
-        onSelectB2b={(locationId) => dispatch({ type: "b2b", locationId })}
-        onRepeat={(lines) => dispatch({ type: "reprendre", lines })}
-      />
+      <div ref={clientRef}>
+        <CustomerPicker
+          customer={state.customer}
+          b2bLocationId={state.b2bLocationId}
+          products={props.products}
+          error={errors.customerId ?? errors.b2b}
+          onSelect={(customer) => dispatch({ type: "client", customer })}
+          onSelectB2b={(locationId) => dispatch({ type: "b2b", locationId })}
+          onRepeat={(lines) => dispatch({ type: "reprendre", lines })}
+        />
+      </div>
       <ProductList
         products={props.products}
         truncated={props.truncated}
@@ -77,35 +85,48 @@ export function PhoneOrderForm(props: PhoneOrderFormProps) {
         onAdd={order.addQuantity}
         audience={state.customer === null ? null : state.customer.isPro ? "pro" : "particulier"}
       />
-      <DeliveryAndPayment
-        requestedDate={state.requestedDate}
-        deadline={state.deadline}
-        deadlineShown={state.deadlineShown || errors.deadline !== undefined}
-        mode={state.mode}
-        note={state.note}
-        today={props.today}
-        errors={errors}
-        onRequestedDate={(value) => dispatch({ type: "date_souhaitee", value })}
-        onDeadline={(value) => dispatch({ type: "date_limite", value })}
-        onDeadlineShown={(shown) => dispatch({ type: "limite_visible", shown })}
-        onMode={(mode) => dispatch({ type: "mode", mode })}
-        onNote={(value) => dispatch({ type: "note", value })}
-        payment={state.payment}
-        paymentTermDays={props.paymentTermDays}
-        error={errors.payment}
-        onPayment={(payment) => dispatch({ type: "paiement", payment })}
-      />
-      <OrderSummary
-        totals={totals}
-        discountCents={discountCents}
-        warnings={warnings}
-        priceSource={priceSource}
-        linesError={errors.lines}
-        missing={missing}
-        submitting={props.submitting}
-        onSubmit={order.submit}
-        outcome={props.outcome === undefined ? null : <OrderOutcomeBanner outcome={props.outcome} />}
-      />
+      <div ref={endRef}>
+        <s-stack direction="block" gap="base">
+          <DeliveryAndPayment
+            requestedDate={state.requestedDate}
+            deadline={state.deadline}
+            deadlineShown={state.deadlineShown || errors.deadline !== undefined}
+            mode={state.mode}
+            note={state.note}
+            today={props.today}
+            errors={errors}
+            onRequestedDate={(value) => dispatch({ type: "date_souhaitee", value })}
+            onDeadline={(value) => dispatch({ type: "date_limite", value })}
+            onDeadlineShown={(shown) => dispatch({ type: "limite_visible", shown })}
+            onMode={(mode) => dispatch({ type: "mode", mode })}
+            onNote={(value) => dispatch({ type: "note", value })}
+            payment={state.payment}
+            paymentTermDays={props.paymentTermDays}
+            error={errors.payment}
+            onPayment={(payment) => dispatch({ type: "paiement", payment })}
+          />
+          <OrderSummary
+            totals={totals}
+            discountCents={discountCents}
+            warnings={warnings}
+            priceSource={priceSource}
+            linesError={errors.lines}
+            missing={missing}
+            submitting={props.submitting}
+            onSubmit={order.submit}
+            outcome={props.outcome === undefined ? null : <OrderOutcomeBanner outcome={props.outcome} />}
+          />
+        </s-stack>
+      </div>
+      {order.lines.length === 0 ? null : (
+        <OrderBar
+          summary={bottlesText(totals.totalQuantity)}
+          amount={priceSource === "calcul" ? "Calcul du prix…" : formatChf(totals.subtotalCents - discountCents)}
+          action={state.customer === null ? "Choisir le client" : "Continuer"}
+          target={state.customer === null ? clientRef : endRef}
+          end={endRef}
+        />
+      )}
     </s-stack>
   );
 }
