@@ -54,12 +54,19 @@ describe("buildDraftOrderInput", () => {
 
   it("calcule les prix du client avec les remises automatiques, sans métachamps ni étiquettes", () => {
     const lines = [{ variantId: order().lines[0]!.variantId, quantity: 6 }];
-    expect(buildCalculationInput(CUSTOMER, B2B, lines)).toEqual({
+    expect(buildCalculationInput(CUSTOMER, B2B, lines, "retrait")).toEqual({
       purchasingEntity: { purchasingCompany: B2B },
       acceptAutomaticDiscounts: true,
       lineItems: [{ variantId: "gid://shopify/ProductVariant/1", quantity: 6 }],
     });
-    expect(buildCalculationInput(CUSTOMER, null, lines).purchasingEntity).toEqual({ customerId: CUSTOMER });
+    expect(buildCalculationInput(CUSTOMER, null, lines, "retrait").purchasingEntity).toEqual({ customerId: CUSTOMER });
+  });
+
+  it("ajoute les frais de livraison au calcul et à la commande, sauf pour un retrait", () => {
+    const fee = { title: "Envoi par la Poste", priceWithCurrency: { amount: "20.00", currencyCode: "CHF" } };
+    expect(buildDraftOrderInput(order({ mode: "poste" }), null, null).shippingLine).toEqual(fee);
+    expect(buildCalculationInput(CUSTOMER, null, order().lines, "poste").shippingLine).toEqual(fee);
+    expect(buildDraftOrderInput(order({ mode: "retrait" }), null, null).shippingLine).toBeUndefined();
   });
 
   it("applique les remises automatiques (prix pro) à la commande", () => {

@@ -137,5 +137,5 @@ export function toSubmission(state: PhoneOrderFormState, idempotencyKey: string)
 export function toPriceRequest(state: PhoneOrderFormState) {
   const lines = jsonLines(state);
   if (state.customer === null || lines.length === 0) return null;
-  return { intent: "calculer", customerId: state.customer.id, b2b: purchaser(selectedB2b(state)), lines };
+  return { intent: "calculer", customerId: state.customer.id, b2b: purchaser(selectedB2b(state)), lines, mode: state.mode };
 }

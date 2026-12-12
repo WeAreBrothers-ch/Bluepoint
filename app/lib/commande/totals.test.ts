@@ -78,8 +78,9 @@ describe("readB2bPrices", () => {
         { quantity: 6, variant: { id: VARIANT_A }, approximateDiscountedUnitPriceSet: { presentmentMoney: { amount: "15.0", currencyCode: "CHF" } } },
       ],
       subtotalPriceSet: { presentmentMoney: { amount: "90.0", currencyCode: "CHF" } },
+      shippingLine: { discountedPriceSet: { presentmentMoney: { amount: "20.0", currencyCode: "CHF" } } },
     });
-    expect(prices).toEqual({ unitCents: { [VARIANT_A]: 1500 }, subtotalCents: 9000, currencyCode: "CHF" });
+    expect(prices).toEqual({ unitCents: { [VARIANT_A]: 1500 }, subtotalCents: 9000, shippingCents: 2000, currencyCode: "CHF" });
   });
 
   it("refuse une ligne sans variante", () => {
@@ -87,6 +88,7 @@ describe("readB2bPrices", () => {
       currencyCode: "CHF",
       lineItems: [{ quantity: 1, variant: null, approximateDiscountedUnitPriceSet: { presentmentMoney: { amount: "1", currencyCode: "CHF" } } }],
       subtotalPriceSet: { presentmentMoney: { amount: "1", currencyCode: "CHF" } },
+      shippingLine: null,
     });
     expect(prices).toBeNull();
   });

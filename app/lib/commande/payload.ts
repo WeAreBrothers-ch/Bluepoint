@@ -1,4 +1,5 @@
 import { LIVRAISON_KEYS, LIVRAISON_NAMESPACE, type DeliveryMode, type IsoDate, type LivraisonKey } from "../metafields/definitions";
+import { shippingLineFor, type ShippingLineInput } from "./shipping";
 import type { B2bPurchaser, CustomerGid, PhoneOrderInput, PhoneOrderLine, ShippingAddress } from "./types";
 
 /**
@@ -25,6 +26,8 @@ export interface DraftOrderInput {
   readonly acceptAutomaticDiscounts: boolean;
   readonly lineItems: readonly { readonly variantId: string; readonly quantity: number }[];
   readonly shippingAddress?: ShippingAddress;
+  /** Frais de livraison ; absents pour un retrait au dépôt. */
+  readonly shippingLine?: ShippingLineInput;
   readonly metafields?: readonly MetafieldValueInput[];
   readonly note?: string;
   readonly tags?: readonly string[];
@@ -57,6 +60,11 @@ export function livraisonMetafields(order: Pick<PhoneOrderInput, "requestedDate"
 
 function purchasingEntity(customerId: CustomerGid, b2b: B2bPurchaser | null): PurchasingEntityInput {
   return b2b === null ? { customerId } : { purchasingCompany: b2b };
+}
+
+function shippingLine(mode: DeliveryMode): Pick<DraftOrderInput, "shippingLine"> {
+  const line = shippingLineFor(mode);
+  return line === null ? {} : { shippingLine: line };
 }
 
 function lineItems(lines: readonly PhoneOrderLine[]) {
@@ -94,6 +102,7 @@ export function buildDraftOrderInput(
     acceptAutomaticDiscounts: true,
     lineItems: lineItems(order.lines),
     ...(shipping === null ? {} : { shippingAddress: shipping }),
+    ...shippingLine(order.mode),
     metafields: livraisonMetafields(order),
     ...(note === "" ? {} : { note }),
     tags: [PHONE_ORDER_TAG],
@@ -103,14 +112,15 @@ export function buildDraftOrderInput(
 
 /**
  * Entrée de `draftOrderCalculate` : les prix que Shopify appliquera à ce client
- * (prix pros de l'entreprise, remises automatiques…).
+ * (prix pros de l'entreprise, remises automatiques…), et les frais de livraison.
  */
 export function buildCalculationInput(
   customerId: CustomerGid,
   b2b: B2bPurchaser | null,
   lines: readonly PhoneOrderLine[],
+  mode: DeliveryMode,
 ): DraftOrderInput {
-  return { purchasingEntity: purchasingEntity(customerId, b2b), acceptAutomaticDiscounts: true, lineItems: lineItems(lines) };
+  return { purchasingEntity: purchasingEntity(customerId, b2b), acceptAutomaticDiscounts: true, lineItems: lineItems(lines), ...shippingLine(mode) };
 }
 
 export interface OrderMetafieldsSetInput extends MetafieldValueInput {

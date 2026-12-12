@@ -21,6 +21,7 @@ mutation PrixCommandeB2B($input: DraftOrderInput!) {
         approximateDiscountedUnitPriceSet { presentmentMoney { amount currencyCode } }
       }
       subtotalPriceSet { presentmentMoney { amount currencyCode } }
+      shippingLine { discountedPriceSet { presentmentMoney { amount currencyCode } } }
     }
     userErrors { field message }
   }
@@ -38,6 +39,7 @@ export interface DraftOrderCalculateData {
       readonly currencyCode: string;
       readonly lineItems: readonly CalculatedLineNode[];
       readonly subtotalPriceSet: MoneyBagNode;
+      readonly shippingLine: { readonly discountedPriceSet: MoneyBagNode } | null;
     } | null;
     readonly userErrors: readonly ShopifyUserError[];
   } | null;

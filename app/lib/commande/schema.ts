@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DELIVERY_MODES, parseIsoDate, type IsoDate } from "../metafields/definitions";
+import { DELIVERY_MODES, parseIsoDate, type DeliveryMode, type IsoDate } from "../metafields/definitions";
 import { parseGid } from "../shopify/ids";
 import { isFullCartons } from "./cart";
 import { MAX_LINE_QUANTITY, PAYMENT_CHOICES, type B2bPurchaser, type PhoneOrderInput, type PhoneOrderLine } from "./types";
@@ -109,12 +109,14 @@ const calculationSchema = z.object({
   customerId: gid("Customer", "Choisissez un client."),
   b2b: b2bSchema.nullable(),
   lines: linesSchema,
+  mode: z.enum(DELIVERY_MODES, "Choisissez un mode de livraison."),
 });
 
 export interface PriceCalculationInput {
   readonly customerId: PhoneOrderInput["customerId"];
   readonly b2b: B2bPurchaser | null;
   readonly lines: readonly PhoneOrderLine[];
+  readonly mode: DeliveryMode;
 }
 
 /** Demande des prix de ce client (prix pros de l'entreprise, remises automatiques…). */

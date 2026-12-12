@@ -3,13 +3,13 @@ import type { OrderTotals, StockWarning } from "../../lib/commande/totals";
 import { formatChf, formatInteger } from "../../lib/format/money";
 import { FILL } from "../fill";
 
-/** Récapitulatif : vins, remise éventuelle, total, alertes de stock et bouton « Enregistrer la commande ». */
+/** Récapitulatif : vins, remise éventuelle, livraison, total, alertes de stock et bouton « Enregistrer la commande ». */
 
 /** D'où viennent les prix affichés. */
 export type PriceSource = "normal" | "calcul" | "client" | "indisponible";
 
 const PRICE_NOTES: Readonly<Record<PriceSource, string>> = {
-  normal: "TVA comprise. Frais de livraison en plus s’il y en a.",
+  normal: "TVA comprise.",
   calcul: "Calcul des prix de ce client…",
   client: "Prix de ce client, remises et TVA comprises.",
   indisponible: "Prix normaux affichés\u202F: les remises de ce client seront appliquées à l’enregistrement.",
@@ -17,8 +17,12 @@ const PRICE_NOTES: Readonly<Record<PriceSource, string>> = {
 
 interface OrderSummaryProps {
   readonly totals: OrderTotals;
+  /** Total à payer, remise et livraison comprises, en centimes. */
+  readonly totalCents: number;
   /** Remise sur la commande calculée par Shopify, en centimes. */
   readonly discountCents: number;
+  /** Frais de livraison en centimes (0 : offerts) ; `null` si le client vient chercher ses vins. */
+  readonly shippingCents: number | null;
   readonly warnings: readonly StockWarning[];
   readonly priceSource: PriceSource;
   readonly linesError: string | undefined;
@@ -44,7 +48,7 @@ function Row({ label, amount, strong = false }: { readonly label: string; readon
 }
 
 export function OrderSummary(props: OrderSummaryProps) {
-  const { totals, warnings, discountCents } = props;
+  const { totals, warnings, discountCents, shippingCents } = props;
   const bottles = `${formatInteger(totals.totalQuantity)} bouteille${totals.totalQuantity > 1 ? "s" : ""}`;
   return (
     <s-section heading="4. Récapitulatif">
@@ -57,8 +61,9 @@ export function OrderSummary(props: OrderSummaryProps) {
               <Row key={line.variantId} label={`${formatInteger(line.quantity)} × ${line.label}`} amount={formatChf(line.totalCents)} />
             ))}
             {discountCents > 0 ? <Row label="Remise" amount={`−${formatChf(discountCents)}`} /> : null}
+            {shippingCents === null ? null : <Row label="Livraison" amount={shippingCents === 0 ? "Offerte" : formatChf(shippingCents)} />}
             <s-divider />
-            <Row label={`Total, ${bottles}`} amount={formatChf(totals.subtotalCents - discountCents)} strong />
+            <Row label={`Total, ${bottles}`} amount={formatChf(props.totalCents)} strong />
           </s-stack>
         )}
         <s-text color="subdued">{PRICE_NOTES[props.priceSource]}</s-text>

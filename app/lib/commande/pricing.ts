@@ -11,6 +11,8 @@ export interface B2bPrices {
   readonly unitCents: Readonly<Record<string, number>>;
   /** Sous-total après toutes les remises, y compris les remises automatiques sur la commande. */
   readonly subtotalCents: number;
+  /** Frais de livraison après la remise « offerte dès 4 cartons » ; 0 pour un retrait. */
+  readonly shippingCents: number;
   readonly currencyCode: string;
 }
 
@@ -25,8 +27,9 @@ export function readB2bPrices(calculated: Calculated): B2bPrices | null {
     unitCents[line.variant.id] = cents;
   }
   const subtotalCents = decimalToCents(calculated.subtotalPriceSet.presentmentMoney.amount);
-  if (subtotalCents === null) return null;
-  return { unitCents, subtotalCents, currencyCode: calculated.currencyCode };
+  const shippingCents = calculated.shippingLine === null ? 0 : decimalToCents(calculated.shippingLine.discountedPriceSet.presentmentMoney.amount);
+  if (subtotalCents === null || shippingCents === null) return null;
+  return { unitCents, subtotalCents, shippingCents, currencyCode: calculated.currencyCode };
 }
 
 export type PriceCalculationResult =

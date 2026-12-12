@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import type { PhoneOrderOutcome } from "../../lib/commande/outcome";
 import type { PhoneOrderErrors } from "../../lib/commande/schema";
 import { computeTotals, stockWarnings } from "../../lib/commande/totals";
+import { expectedShippingCents } from "../../lib/commande/shipping";
 import type { CustomerOption, ProductOption } from "../../lib/commande/types";
 import { formatChf } from "../../lib/format/money";
 import type { IsoDate } from "../../lib/metafields/definitions";
@@ -47,6 +48,8 @@ export function PhoneOrderForm(props: PhoneOrderFormProps) {
   const warnings = useMemo(() => stockWarnings(order.lines, props.products), [order.lines, props.products]);
   // Remise sur la commande : écart entre les lignes et le sous-total calculé par Shopify.
   const discountCents = prices === null ? 0 : Math.max(0, totals.subtotalCents - prices.subtotalCents);
+  const shippingCents = prices?.shippingCents ?? expectedShippingCents(state.mode, totals.totalQuantity);
+  const totalCents = totals.subtotalCents - discountCents + shippingCents;
 
   const priceSource: PriceSource =
     state.customer === null || order.lines.length === 0
@@ -108,6 +111,8 @@ export function PhoneOrderForm(props: PhoneOrderFormProps) {
           <OrderSummary
             totals={totals}
             discountCents={discountCents}
+            shippingCents={state.mode === "retrait" ? null : shippingCents}
+            totalCents={totalCents}
             warnings={warnings}
             priceSource={priceSource}
             linesError={errors.lines}
@@ -121,7 +126,7 @@ export function PhoneOrderForm(props: PhoneOrderFormProps) {
       {order.lines.length === 0 ? null : (
         <OrderBar
           summary={bottlesText(totals.totalQuantity)}
-          amount={priceSource === "calcul" ? "Calcul du prix…" : formatChf(totals.subtotalCents - discountCents)}
+          amount={priceSource === "calcul" ? "Calcul du prix…" : formatChf(totalCents)}
           action={state.customer === null ? "Choisir le client" : "Continuer"}
           target={state.customer === null ? clientRef : endRef}
           end={endRef}

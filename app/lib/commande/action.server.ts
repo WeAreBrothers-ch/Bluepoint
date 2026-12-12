@@ -51,7 +51,7 @@ async function calculate(admin: AdminApiContext, body: JsonRecord): Promise<Comm
   const signature = readSignature(body);
   const input = parsePriceCalculation(body);
   if (input === null) return { intent: "calculer", signature, result: { ok: false, message: "Prix non calculés." } };
-  const prices = await calculateDraftPrices(admin, buildCalculationInput(input.customerId, input.b2b, input.lines));
+  const prices = await calculateDraftPrices(admin, buildCalculationInput(input.customerId, input.b2b, input.lines, input.mode));
   if (prices.ok) return { intent: "calculer", signature, result: { ok: true, prices: prices.value } };
   logError("Prix du client non calculés", prices.error);
   return {

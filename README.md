@@ -67,6 +67,9 @@ Elle sert à l’équipe, pas aux clients :
   complet, la recherche de Shopify (`/app/recherche-clients`) complète les résultats. Entreprise B2B si le client en a une (prix du catalogue via `draftOrderCalculate`), produits
   actifs avec stock (avertissement sans blocage), raccourcis cartons de 6 et 12, dates et mode de
   livraison, note interne, « bon de commande » (net N jours, N = délai des réglages) ou « payé ».
+  **Frais de livraison** comme sur le site (`app/lib/commande/shipping.ts`) : camion ou Poste 20 CHF, retrait gratuit ;
+  la remise automatique « Livraison offerte dès 4 cartons » les annule dès 24 bouteilles. Pour changer le tarif : ce
+  fichier, le marché « Switzerland » de Shopify et le réglage du panier dans le thème.
   Crée une commande provisoire étiquetée `telephone` avec les métachamps `$app`, puis la termine.
   Anti-doublon : clé générée par le navigateur et suivie en base (table `PhoneOrderRequest`).
   Si Shopify refuse les conditions de paiement, la commande reste provisoire (sinon elle serait
@@ -181,6 +184,22 @@ Nouveau vin) ; aucun n'est calculé à partir de l'autre.**
 - **Mise en place (04/12/2026)** : prix pros de départ = prix particulier ÷ 1,15 au centime (ex. 42.– → 36.52), à corriger
   vin par vin. Les anciennes remises « Prix pro » (13,04 %, segment « Clients pro ») sont expirées et **ne doivent pas être
   réactivées** : elles s'ajouteraient aux prix pros.
+
+## Commandes des pros dans AbaNinja
+
+La facture d’un pro se fait **dans AbaNinja**, plus dans l’app (`app/lib/abaninja/pro-*.ts`, `app/lib/factures/abaninja-pro.server.ts`) :
+
+- **À l’arrivée** (`orders/create`) : bon de livraison au nom de la fiche reliée (entreprise Shopify, à défaut client),
+  référence `BP-CMD-<n°>`. « Modifier les vins » le met à jour, « Annuler » l’annule.
+- **« J’ai livré »** : le bon devient la facture, complétée, sortie du brouillon et copiée dans l’app ; l’envoi au client
+  reste à la main. Sans bon, l’app le fait à ce moment-là. Une facture sortie du brouillon n’est plus jamais modifiée.
+- **Client pas relié** : rien n’est créé ni facturé, l’app dit de le relier sur « Clients AbaNinja ». Elle ne crée et ne
+  supprime jamais une fiche client ici.
+- **Payée en ligne avant la livraison** : pas de reçu de l’app ; la facture naît payée à la livraison. **Payée après** :
+  carte, TWINT en ligne, espèces et TWINT notés avec « Le client a payé » s’inscrivent dans AbaNinja ; un virement non
+  (AbaNinja le note avec le relevé bancaire, il compterait deux fois).
+- **Ce qu’AbaNinja ne peut pas recevoir** (rabais dont CARTE2, plusieurs taux de TVA, client relié à une personne) : la
+  facture ou le reçu de l’app, comme avant, et la fiche commande dit de la reporter dans AbaNinja.
 
 ## Factures des particuliers dans AbaNinja (comptabilité)
 

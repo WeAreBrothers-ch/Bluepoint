@@ -86,7 +86,8 @@ describe("parsePhoneOrder", () => {
 describe("parsePriceCalculation", () => {
   it("calcule aussi les prix d'un client sans entreprise (remise pro automatique)", () => {
     const lines = [{ variantId: VARIANT_A, quantity: 6 }];
-    expect(parsePriceCalculation({ customerId: CUSTOMER, b2b: null, lines })).toEqual({ customerId: CUSTOMER, b2b: null, lines });
-    expect(parsePriceCalculation({ customerId: "", b2b: null, lines })).toBeNull();
+    expect(parsePriceCalculation({ customerId: CUSTOMER, b2b: null, lines, mode: "poste" })).toEqual({ customerId: CUSTOMER, b2b: null, lines, mode: "poste" });
+    expect(parsePriceCalculation({ customerId: CUSTOMER, b2b: null, lines, mode: "drone" })).toBeNull();
+    expect(parsePriceCalculation({ customerId: "", b2b: null, lines, mode: "poste" })).toBeNull();
   });
 });
