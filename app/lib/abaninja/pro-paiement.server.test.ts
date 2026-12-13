@@ -31,15 +31,15 @@ vi.mock("./payments.server", () => ({ recordPayment: deps.recordPayment }));
 vi.mock("../factures/repository.server", () => ({ findInvoiceByOrder: deps.findInvoiceByOrder }));
 vi.mock("../factures/shopify-order.server", () => ({ fetchOrderForInvoice: deps.fetchOrderForInvoice }));
 
-const { proPaymentByHand, proPaymentOnline } = await import("./pro-paiement.server");
+const { checkProPayment, proPaymentByHand, proPaymentOnline } = await import("./pro-paiement.server");
 
 const ADMIN = {} as AdminApiContext;
 const NOW = new Date("2026-12-12T10:00:00Z");
 const REAL = { ...MADE, isTest: false, invoiceNumber: "R02300" };
 
-function paidOrder(gateway: string) {
+function paidOrder(gateway: string, tags: readonly string[] = []) {
   const transactions = [{ kind: "SALE", status: "SUCCESS", gateway, processedAt: "2026-12-11T09:00:00Z" }];
-  return success({ order: {}, contact: { ...contact([], ["pro"]), displayFinancialStatus: "PAID", transactions } });
+  return success({ order: {}, contact: { ...contact(tags, ["pro"]), displayFinancialStatus: "PAID", transactions } });
 }
 
 beforeEach(() => {
@@ -97,5 +97,30 @@ describe("facture d'un pro payée en ligne après la livraison", () => {
     deps.fetchOrderForInvoice.mockResolvedValue(paidOrder("manual"));
     expect(await proPaymentOnline(ADMIN, ORDER, NOW)).toEqual({ kind: "rien" });
     expect(deps.recordPayment).not.toHaveBeenCalled();
+  });
+});
+
+describe("« Inscrire le paiement » et « Vérifier le paiement » sur la commande", () => {
+  it("paiement en ligne perdu : inscrit à la demande", async () => {
+    deps.fetchOrderForInvoice.mockResolvedValue(paidOrder("shopify_payments"));
+    expect(await checkProPayment(ADMIN, ORDER, NOW)).toEqual({ kind: "inscrit" });
+    expect(deps.recordPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("virement ou moyen inconnu : jamais inscrit, seulement constaté", async () => {
+    for (const tags of [[], ["paiement-virement"]]) {
+      deps.fetchOrderForInvoice.mockResolvedValue(paidOrder("manual", tags));
+      expect(await checkProPayment(ADMIN, ORDER, NOW)).toMatchObject({ kind: "echec" });
+    }
+    deps.getInvoice.mockResolvedValue(success({ uuid: INVOICE, status: "paid", openAmount: 0, dueDate: "2027-01-11" }));
+    expect(await checkProPayment(ADMIN, ORDER, NOW)).toEqual({ kind: "inscrit" });
+    expect(deps.markPayment).toHaveBeenCalledWith(ORDER, "inscrit");
+    expect(deps.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it("acompte déjà noté dans AbaNinja : seul le reste part", async () => {
+    deps.getInvoice.mockResolvedValue(success({ uuid: INVOICE, status: "partial", openAmount: 551, dueDate: "2027-01-11" }));
+    await proPaymentByHand(ORDER, "cash", NOW);
+    expect(deps.recordPayment).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ amountChf: 551 }), expect.anything());
   });
 });

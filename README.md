@@ -197,7 +197,14 @@ La facture d’un pro se fait **dans AbaNinja**, plus dans l’app (`app/lib/aba
   supprime jamais une fiche client ici.
 - **Payée en ligne avant la livraison** : pas de reçu de l’app ; la facture naît payée à la livraison. **Payée après** :
   carte, TWINT en ligne, espèces et TWINT notés avec « Le client a payé » s’inscrivent dans AbaNinja ; un virement non
-  (AbaNinja le note avec le relevé bancaire, il compterait deux fois).
+  (AbaNinja le note avec le relevé bancaire, il compterait deux fois). Moyen inconnu (payée à la main dans Shopify) : rien
+  n’est inscrit, la fiche commande le dit. Acompte déjà noté dans AbaNinja : seul le reste est inscrit
+  (`pro-paiement-regles.ts`).
+- **Paiement manquant** : la fiche commande le signale, avec « Inscrire le paiement » ou « Vérifier le paiement ».
+- **Bon ou facture en doute** (AbaNinja n’a pas répondu) : jamais refait tout seul. « Débloquer » apparaît sur la fiche après
+  une demi-heure (`vente-debloquer.server.ts`) : l’app relit le bon et ne libère la facture que s’il n’est pas transformé.
+- **Changé dans AbaNinja** : si le client du bon y a été corrigé, l’app s’arrête au lieu de remettre l’ancien. Commande
+  annulée après sa facture : la fiche rappelle de l’annuler dans AbaNinja.
 - **Ce qu’AbaNinja ne peut pas recevoir** (rabais dont CARTE2, plusieurs taux de TVA, client relié à une personne) : la
   facture ou le reçu de l’app, comme avant, et la fiche commande dit de la reporter dans AbaNinja.
 
@@ -318,7 +325,7 @@ Shopify Partner avec accès à la boutique.
    Facultatif : `EMAIL_FROM_NAME` (nom affiché, « Blue Point Distribution » par défaut),
    `SMTP_HOST` / `SMTP_PORT` (`mail.infomaniak.com` / `465` par défaut).
    Sans `SMTP_USER` et `SMTP_PASSWORD`, le bouton « Envoyer par e-mail » explique que l’envoi n’est pas configuré.
-4. Déployer. Le script `vercel-build` génère Prisma, applique les migrations puis construit
+4. Déployer. Le script `vercel-build` génère Prisma, applique les migrations (en production seulement) puis construit
    l’app avec le preset Vercel.
 5. Dans `shopify.app.toml`, remplacer `https://example.com` par l’URL Vercel
    (`application_url`, `redirect_urls`, `app_proxy.url`), passer

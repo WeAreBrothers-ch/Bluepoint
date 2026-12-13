@@ -2,6 +2,7 @@ import { longDay, swissIsoDate } from "../agenda/dates";
 import { deliveryDateText } from "../agenda/labels";
 import { orderToTask } from "../agenda/mapping";
 import { AGENDA_ORDER_FIELDS, type AgendaOrderNode } from "../agenda/query";
+import type { PaymentTransaction } from "../factures/order-payment";
 import type { PaymentTermsInfo, ScheduledTask } from "../agenda/types";
 import { scheduleTask } from "../agenda/urgency";
 import { decimalToCents } from "../commande/totals";
@@ -18,6 +19,7 @@ query FicheCommande($id: ID!) {
       createdAt
       email
       tags
+      transactions(first: 20) { kind status processedAt gateway }
       customer { id defaultEmailAddress { emailAddress } }
       currentTotalDiscountsSet { shopMoney { amount } }
       currentShippingPriceSet { shopMoney { amount } }
@@ -43,6 +45,7 @@ interface Money {
 export interface OrderDetailNode extends Omit<AgendaOrderNode, "customer"> {
   /** Étiquettes de la commande (« fictif » : commande d'essai). */
   readonly tags?: readonly string[];
+  readonly transactions?: readonly PaymentTransaction[];
   readonly customer:
     | (NonNullable<AgendaOrderNode["customer"]> & { readonly id?: string; readonly defaultEmailAddress?: { readonly emailAddress: string } | null })
     | null;

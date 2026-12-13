@@ -3,9 +3,12 @@ import { swissIsoDate } from "../agenda/dates";
 import { loadPaymentTerms } from "../agenda/payment-terms.server";
 import type { InvoiceRef } from "../agenda/types";
 import { privateInvoiceView, type PrivateInvoiceView } from "../abaninja/prive-facture-view";
+import { paidMeansOf } from "../abaninja/pro-paiement-regles";
 import { privateInvoiceSkip } from "../abaninja/prive-plan";
+import { frenchTypography } from "../abaninja/trial-typography";
 import { tooLateForNote } from "../abaninja/vente-bon-plan";
 import { saleNoteView, type SaleNoteOrder, type SaleNoteView } from "../abaninja/vente-bon-view";
+import { leftAfterCancel } from "../abaninja/vente-doute";
 import { DIRECT_INVOICE_NOTE_STATE, findSale, type AbaNinjaSale } from "../abaninja/vente-repository.server";
 import { logError } from "../core/logger.server";
 import type { Result } from "../core/result";
@@ -69,11 +72,12 @@ export async function loadOrderPage(admin: AdminApiContext, shop: string, numeri
   const isPro = isProOrder({ customerTags: node.customer?.tags ?? [], purchasingEntityType: node.purchasingEntity?.__typename ?? null });
   // La commande d'un pro livrée sans bon peut encore le recevoir ; un essai, non.
   const tooLate = isTest ? tooLateForNote({ hasInvoice: stored !== null, fulfillments: node.fulfillments }) : stored !== null;
-  const order: SaleNoteOrder = { isTest, isPro, tooLate };
+  const payment = paidMeansOf({ displayFinancialStatus: node.displayFinancialStatus, tags: node.tags ?? [], transactions: node.transactions ?? [] }, today);
+  const order: SaleNoteOrder = { isTest, isPro, tooLate, payment };
   const saleNote = saleNoteOf(sale, orderId, order, now);
   const privateInvoice = privateInvoiceOf(sale, node, now);
   const detail = toOrderDetail(node, terms.get(orderId) ?? null, today);
-  if (detail === null) return { ...base, detail: null, invoice: null, problem: "Cette commande a été annulée : rien à livrer." };
+  if (detail === null) return { ...base, detail: null, invoice: null, problem: cancelledProblem(sale) };
   const invoice =
     stored === null || stored.shop !== shop
       ? null
@@ -85,6 +89,13 @@ export async function loadOrderPage(admin: AdminApiContext, shop: string, numeri
     hasInvoice: stored !== null,
   });
   return { ...base, detail, invoice, saleNote, privateInvoice, problem: null, change: await changeData(admin, rules) };
+}
+
+/** Commande annulée : rien à livrer, mais une pièce est peut-être restée dans AbaNinja. */
+function cancelledProblem(sale: Result<AbaNinjaSale | null, Error>): string {
+  const left = sale.ok ? leftAfterCancel(sale.value) : null;
+  const problem = "Cette commande a été annulée : rien à livrer.";
+  return left === null ? problem : frenchTypography(`${problem} ${left}`);
 }
 
 function isDirectInvoice(sale: AbaNinjaSale | null): boolean {

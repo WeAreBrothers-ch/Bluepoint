@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failure, success } from "../core/result";
 import type { AbaNinjaConfig } from "./config.server";
 import { AbaNinjaError } from "./errors";
-import { BANK, INVOICE, MADE, ORDER, PAID, PDF, request } from "./vente-conversion.test-support";
+import { BANK, INVOICE, MADE, ORDER, PAID, PDF, RECEIVER, request } from "./vente-conversion.test-support";
 
 const deps = vi.hoisted(() => ({
   findQrBankAccount: vi.fn(),
@@ -36,8 +36,8 @@ const CONFIG = {} as AbaNinjaConfig;
 const REAL = { ...MADE, isTest: false, reference: "BP-CMD-1042" };
 const REFUSED = failure(new AbaNinjaError("donnees_refusees", { status: 422 }));
 
-function invoiceRead(status: string) {
-  return success({ uuid: INVOICE, systemInvoiceNumber: "R02300", status, sentStatus: null, openAmount: 1551, invoiceDate: "2026-11-20", dueDate: "2026-12-20" });
+function invoiceRead(status: string, openAmount: number | null = 1551, companyUuid: string = RECEIVER.companyUuid) {
+  return success({ uuid: INVOICE, systemInvoiceNumber: "R02300", status, sentStatus: null, openAmount, companyUuid, invoiceDate: "2026-11-20", dueDate: "2026-12-20" });
 }
 
 beforeEach(() => {
@@ -95,5 +95,33 @@ describe("fin de la facture d'un pro née de son bon", () => {
     const result = await finishProInvoice(CONFIG, request(PAID, REAL), INVOICE);
     expect(result).toMatchObject({ ok: false, error: { message: expect.stringContaining("brouillon") } });
     expect(deps.recordPayment).not.toHaveBeenCalled();
+  });
+});
+
+describe("facture d'un pro : argent déjà reçu et client corrigé dans AbaNinja", () => {
+  it("payée par virement : rien d'inscrit, et jamais d'aperçu avec QR à payer", async () => {
+    deps.downloadInvoicePdf.mockResolvedValue(REFUSED);
+    await finishProInvoice(CONFIG, { ...request(null, REAL), isPaid: true }, INVOICE);
+    expect(deps.recordPayment).not.toHaveBeenCalled();
+    expect(deps.downloadDraftInvoicePdf).not.toHaveBeenCalled();
+  });
+
+  it("acompte déjà noté : seul le reste est inscrit", async () => {
+    deps.getInvoice.mockReset().mockResolvedValue(invoiceRead("partial", 551));
+    await finishProInvoice(CONFIG, request(PAID, REAL), INVOICE);
+    expect(deps.recordPayment).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ amountChf: 551 }), expect.anything());
+  });
+
+  it("acompte sans reste lisible : rien n'est deviné", async () => {
+    deps.getInvoice.mockReset().mockResolvedValue(invoiceRead("partial", null));
+    expect(await finishProInvoice(CONFIG, request(PAID, REAL), INVOICE)).toMatchObject({ ok: false });
+    expect(deps.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it("client changé à la main dans AbaNinja : la facture n'est pas remise à l'ancien", async () => {
+    deps.getInvoice.mockReset().mockResolvedValue(invoiceRead("draft", 1551, "99999999-9999-4999-8999-999999999999"));
+    expect(await finishProInvoice(CONFIG, request(null, REAL), INVOICE)).toMatchObject({ ok: false });
+    expect(deps.updateInvoice).not.toHaveBeenCalled();
+    expect(deps.markInvoiceSent).not.toHaveBeenCalled();
   });
 });

@@ -2,8 +2,9 @@ import type { AdminApiContext } from "@shopify/shopify-app-react-router/server";
 import { logError, logInfo } from "../core/logger.server";
 import type { OrderGid } from "../shopify/ids";
 import { readAbaNinjaConfig } from "./config.server";
-import { cancelDeliveryNote, updateDeliveryNote } from "./delivery-notes.server";
+import { cancelDeliveryNote, getDeliveryNote, updateDeliveryNote } from "./delivery-notes.server";
 import { todayInZurich } from "./invoice-status";
+import { RECEIVER_CHANGED, sameCompany } from "./pro-destinataire";
 import { plannedDeliveryDate, saleNoteBody } from "./vente-bon-plan";
 import { loadSaleSource } from "./vente-bon-source.server";
 import { unsavedChange } from "./vente-errors";
@@ -31,12 +32,16 @@ const CONVERTING = {
   annuler: "il est déjà en train de devenir une facture et ne s’annule plus. Annulez la facture dans AbaNinja.",
 } as const;
 
+const INVOICED = "sa facture est déjà faite. Annulez la facture dans AbaNinja.";
+
 /** La ligne de la commande quand son bon est fait dans AbaNinja, sans facture commencée (et relève de cette boutique). */
 async function madeNoteOf(shop: string, orderId: string, intent: keyof typeof CONVERTING): Promise<MadeNote | FollowOutcome> {
   const sale = await findSale(orderId);
   if (!sale.ok) return failed("l’app n’a pas pu relire le bon.");
   const row = sale.value;
-  if (row === null || row.shop !== shop || row.noteState !== "cree") return NOTHING;
+  if (row === null || row.shop !== shop) return NOTHING;
+  if (intent === "annuler" && row.noteState === "converti") return failed(INVOICED);
+  if (row.noteState !== "cree") return NOTHING;
   if (row.invoiceState !== null) return failed(CONVERTING[intent]);
   const { noteUuid, addressUuid, companyUuid } = row;
   if (noteUuid === null || addressUuid === null || companyUuid === null) return failed("le bon n’est pas complet dans l’app.");
@@ -58,6 +63,11 @@ export async function syncSaleNote(admin: AdminApiContext, shop: string, orderId
   const deliveryDate = plannedDeliveryDate(source.value.plannedDate, todayInZurich(now));
   const body = saleNoteBody(source.value.input, { reference: sale.reference, orderName: sale.orderName, isTest: sale.isTest, noteDate, deliveryDate });
   if (!body.ok) return failed(body.error.message);
+  if (!sale.isTest) {
+    const note = await getDeliveryNote(config.value, sale.noteUuid);
+    if (!note.ok) return failed(note.error.message);
+    if (!sameCompany(note.value.companyUuid, sale)) return failed(`son client a été changé dans AbaNinja. ${RECEIVER_CHANGED}`);
+  }
   const updated = await updateDeliveryNote(config.value, sale.noteUuid, { ...body.value, receiver: { addressUuid: sale.addressUuid, companyUuid: sale.companyUuid } });
   if (!updated.ok) return failed(updated.error.message);
   logInfo("Bon de livraison AbaNinja remis à jour", { orderId, reference: sale.reference });

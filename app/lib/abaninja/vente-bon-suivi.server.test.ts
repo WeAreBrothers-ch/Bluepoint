@@ -13,6 +13,7 @@ const deps = vi.hoisted(() => ({
   loadSaleSource: vi.fn(),
   readAbaNinjaConfig: vi.fn(),
   updateDeliveryNote: vi.fn(),
+  getDeliveryNote: vi.fn(),
   cancelDeliveryNote: vi.fn(),
   logError: vi.fn(),
 }));
@@ -21,7 +22,7 @@ vi.mock("../core/logger.server", () => ({ logInfo: vi.fn(), logError: deps.logEr
 vi.mock("./config.server", () => ({ readAbaNinjaConfig: deps.readAbaNinjaConfig }));
 vi.mock("./vente-repository.server", () => ({ findSale: deps.findSale, markNote: deps.markNote }));
 vi.mock("./vente-bon-source.server", () => ({ loadSaleSource: deps.loadSaleSource }));
-vi.mock("./delivery-notes.server", () => ({ updateDeliveryNote: deps.updateDeliveryNote, cancelDeliveryNote: deps.cancelDeliveryNote }));
+vi.mock("./delivery-notes.server", () => ({ updateDeliveryNote: deps.updateDeliveryNote, getDeliveryNote: deps.getDeliveryNote, cancelDeliveryNote: deps.cancelDeliveryNote }));
 
 const { cancelSaleNote, syncSaleNote } = await import("./vente-bon-suivi.server");
 const realConfig = await vi.importActual<typeof import("./config.server")>("./config.server");
@@ -36,6 +37,7 @@ const NOTE = "66666666-6666-4666-8666-666666666666";
 const RECEIVER = { addressUuid: "22222222-2222-4222-8222-222222222222", companyUuid: "33333333-3333-4333-8333-333333333333" };
 const SALE = {
   shop: SHOP,
+  isTest: true,
   orderId: ORDER,
   orderName: "#1042",
   reference: "BP-ESSAI-CMD-1042-20261119-110530",
@@ -56,6 +58,7 @@ beforeEach(() => {
   deps.markNote.mockResolvedValue(success(true));
   deps.loadSaleSource.mockResolvedValue(success({ input: validateInvoiceInput(FACTURE_EXEMPLE), plannedDate: "2026-11-25", isTest: true }));
   deps.updateDeliveryNote.mockResolvedValue(success(undefined));
+  deps.getDeliveryNote.mockResolvedValue(success({ uuid: NOTE, status: "draft", reference: SALE.reference, number: "L00042", companyUuid: RECEIVER.companyUuid }));
   deps.cancelDeliveryNote.mockResolvedValue(success(undefined));
 });
 
@@ -157,5 +160,22 @@ describe("le bon de livraison suit l'annulation de la commande", () => {
     deps.cancelDeliveryNote.mockResolvedValue(failure(new AbaNinjaError("donnees_refusees", { status: 422 })));
     expect(await cancelSaleNote(SHOP, ORDER)).toMatchObject({ kind: "echec" });
     expect(deps.markNote).not.toHaveBeenCalled();
+  });
+});
+
+describe("vraie commande d'un pro", () => {
+  const REAL = { ...SALE, isTest: false, reference: "BP-CMD-1042" };
+
+  it("client du bon changé dans AbaNinja : le bon n'est pas réécrit", async () => {
+    deps.findSale.mockResolvedValue(success(REAL));
+    deps.getDeliveryNote.mockResolvedValue(success({ uuid: NOTE, status: "draft", reference: REAL.reference, number: "1900", companyUuid: "99999999-9999-4999-8999-999999999999" }));
+    expect(await syncSaleNote(ADMIN, SHOP, ORDER, NOW)).toMatchObject({ kind: "echec", message: expect.stringContaining("changé dans AbaNinja") });
+    expect(deps.updateDeliveryNote).not.toHaveBeenCalled();
+  });
+
+  it("annulée après sa facture : le dit au lieu de se taire", async () => {
+    deps.findSale.mockResolvedValue(success({ ...REAL, noteState: "converti", invoiceState: "creee" }));
+    expect(await cancelSaleNote(SHOP, ORDER)).toMatchObject({ kind: "echec", message: expect.stringContaining("Annulez la facture") });
+    expect(deps.cancelDeliveryNote).not.toHaveBeenCalled();
   });
 });

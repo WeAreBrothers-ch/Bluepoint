@@ -15,6 +15,7 @@ export interface InvoiceOrderData {
 export const INVOICE_CONTACT_QUERY = `#graphql
 query ContactFacture($id: ID!) {
   order(id: $id) {
+    cancelledAt
     tags
     email
     phone
@@ -61,6 +62,8 @@ export interface InvoiceContactDetails {
 }
 
 export interface InvoiceContactOrder extends InvoiceContactDetails, OrderPaymentFacts {
+  /** Date d'annulation, ou null. */
+  readonly cancelledAt?: string | null;
   /** Étiquettes de la commande (« fictif » : commande d'essai). */
   readonly tags: readonly string[];
   /** Jour de livraison choisi au panier ou dans l'agenda (AAAA-MM-JJ), s'il y en a un. */

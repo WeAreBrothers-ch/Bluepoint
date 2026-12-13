@@ -2,11 +2,12 @@ import { logError, logInfo } from "../core/logger.server";
 import { failure, type Result } from "../core/result";
 import type { CallOptions } from "./call-options";
 import type { AbaNinjaConfig } from "./config.server";
-import { convertDeliveryNoteToInvoice, listDeliveryNoteActionNames, markDeliveryNoteSent, updateDeliveryNote } from "./delivery-notes.server";
+import { convertDeliveryNoteToInvoice, getDeliveryNote, listDeliveryNoteActionNames, markDeliveryNoteSent, updateDeliveryNote } from "./delivery-notes.server";
 import type { AbaNinjaError } from "./errors";
 import { classifyCreateFailure } from "./invoice-errors";
+import { RECEIVER_CHANGED, sameCompany } from "./pro-destinataire";
 import { finishProInvoice } from "./pro-facture.server";
-import { finishSaleInvoice, receiverOf, remember, type SaleConversionRequest, type SaleOutcome } from "./vente-conversion-finish.server";
+import { finishSaleInvoice, receiverOf, remember, type SaleConversionRequest, type SaleOutcome, type SaleReceiver } from "./vente-conversion-finish.server";
 import { saleCheckHint, SaleInvoiceError, unsavedChange } from "./vente-errors";
 import { claimConversion, markInvoice, markNote } from "./vente-repository.server";
 
@@ -43,6 +44,13 @@ async function prepareNote(config: AbaNinjaConfig, noteUuid: string, options: Ca
   return markDeliveryNoteSent(config, noteUuid, options);
 }
 
+/** Le bon d'un pro relu avant sa facture : un client corrigé à la main dans AbaNinja n'est jamais remis à l'ancien. */
+async function receiverProblem(config: AbaNinjaConfig, noteUuid: string, receiver: SaleReceiver, options: CallOptions): Promise<SaleOutcome | null> {
+  const note = await getDeliveryNote(config, noteUuid, options);
+  if (!note.ok) return refused("AbaNinja n’a pas donné le bon de livraison : la facture n’est pas faite.", [note.error.message]);
+  return sameCompany(note.value.companyUuid, receiver) ? null : refused("Le client du bon de livraison a été changé dans AbaNinja : la facture n’est pas faite.", [RECEIVER_CHANGED]);
+}
+
 async function conversionFailed(request: SaleConversionRequest, error: AbaNinjaError): Promise<SaleOutcome> {
   const { orderId, reference } = request.sale;
   if (classifyCreateFailure(error) === "refusee") return release(orderId, error, "AbaNinja a refusé de transformer le bon de livraison en facture.");
@@ -59,6 +67,8 @@ export async function convertSaleNote(config: AbaNinjaConfig, request: SaleConve
   const { orderId, noteUuid, reference } = request.sale;
   const receiver = receiverOf(request.sale);
   if (noteUuid === null || receiver === null) return refused("Le bon de livraison n’est pas complet dans l’app : la facture n’est pas faite.", [saleCheckHint(request.sale.isTest)]);
+  const moved = request.sale.isTest ? null : await receiverProblem(config, noteUuid, receiver, options);
+  if (moved !== null) return moved;
   const claimed = await claimConversion(orderId);
   if (!claimed.ok) return refused(DATABASE_DOWN);
   if (!claimed.value) return refused("La facture de ce bon est déjà faite ou en train de l’être.", ["Attendez une minute, puis rechargez la page."]);

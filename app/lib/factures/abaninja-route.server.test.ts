@@ -7,10 +7,11 @@ import type { ShopSettingsValues } from "../reglages/schema";
 import { parseGid } from "../shopify/ids";
 import type { InvoicePayment, PaymentTransaction } from "./order-payment";
 
-const deps = vi.hoisted(() => ({ findSale: vi.fn(), ensureAbaNinjaSaleInvoice: vi.fn(), ensureAbaNinjaTestInvoice: vi.fn(), ensureProViaAbaNinja: vi.fn() }));
+const deps = vi.hoisted(() => ({ findSale: vi.fn(), ensureAbaNinjaSaleInvoice: vi.fn(), ensureAbaNinjaTestInvoice: vi.fn(), ensureProViaAbaNinja: vi.fn(), proPaymentOnline: vi.fn() }));
 
 vi.mock("../core/logger.server", () => ({ logInfo: vi.fn(), logError: vi.fn() }));
 vi.mock("../abaninja/vente-repository.server", () => ({ findSale: deps.findSale, DIRECT_INVOICE_NOTE_STATE: "sans_bon" }));
+vi.mock("../abaninja/pro-paiement.server", () => ({ proPaymentOnline: deps.proPaymentOnline }));
 vi.mock("./abaninja-pro.server", () => ({ ensureProViaAbaNinja: deps.ensureProViaAbaNinja }));
 vi.mock("./abaninja-vente.server", () => ({ ensureAbaNinjaSaleInvoice: deps.ensureAbaNinjaSaleInvoice }));
 vi.mock("./abaninja-facture.server", () => ({ ensureAbaNinjaTestInvoice: deps.ensureAbaNinjaTestInvoice }));
@@ -44,6 +45,7 @@ beforeEach(() => {
   deps.ensureAbaNinjaSaleInvoice.mockResolvedValue(success({ fromNote: true }));
   deps.ensureAbaNinjaTestInvoice.mockResolvedValue(success({ inAbaNinja: true }));
   deps.ensureProViaAbaNinja.mockResolvedValue(null);
+  deps.proPaymentOnline.mockResolvedValue({ kind: "rien" });
 });
 
 describe("aiguillage d'une commande d'essai vers AbaNinja", () => {
@@ -119,5 +121,31 @@ describe("aiguillage d'une commande d'essai vers AbaNinja", () => {
     deps.findSale.mockResolvedValue(failure(new Error("base en panne")));
     expect(await ensureViaAbaNinja(ADMIN, context(["fictif"]), TO_PAY)).toMatchObject({ ok: false, error: { code: "erreur_interne" } });
     expect(deps.ensureAbaNinjaTestInvoice).not.toHaveBeenCalled();
+  });
+});
+
+describe("vraie commande d'un pro : cas limites", () => {
+  const REAL = { ...SALE, isTest: false };
+
+  it("étiquetée « fictif » après son vrai bon : pas de vraie facture", async () => {
+    deps.findSale.mockResolvedValue(success(REAL));
+    expect(await ensureViaAbaNinja(ADMIN, context(["fictif"]), TO_PAY)).toMatchObject({ ok: false, error: { code: "abaninja_echec" } });
+    expect(deps.ensureAbaNinjaSaleInvoice).not.toHaveBeenCalled();
+  });
+
+  it("facture déjà née avant l'étiquette : elle se termine", async () => {
+    deps.findSale.mockResolvedValue(success({ ...REAL, invoiceState: "creee" }));
+    await ensureViaAbaNinja(ADMIN, context(["fictif"]), TO_PAY);
+    expect(deps.ensureAbaNinjaSaleInvoice).toHaveBeenCalled();
+  });
+
+  it("payée en ligne pendant la facture : le paiement est revérifié, et son échec ne casse pas la facture", async () => {
+    deps.findSale.mockResolvedValue(success(REAL));
+    deps.proPaymentOnline.mockRejectedValue(new Error("panne"));
+    expect(await ensureViaAbaNinja(ADMIN, context([]), TO_PAY)).toMatchObject({ ok: true });
+    expect(deps.proPaymentOnline).toHaveBeenCalledWith(ADMIN, ORDER, expect.any(Date));
+    deps.proPaymentOnline.mockClear();
+    await ensureViaAbaNinja(ADMIN, context([], [CARD]), PAID);
+    expect(deps.proPaymentOnline).not.toHaveBeenCalled();
   });
 });

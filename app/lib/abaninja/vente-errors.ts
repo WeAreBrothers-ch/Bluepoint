@@ -16,14 +16,14 @@ export const SALE_ERASE_HINT =
 export const NOTE_ERASE_HINT =
   "Pour recommencer : page « Connexion AbaNinja », bouton « Effacer les factures d’essai » (il efface aussi les bons), puis « Créer le bon de livraison » sur la commande.";
 
-/** Facture en doute : pour un essai, tout effacer ; pour une vraie commande, rien ne s'efface, on regarde dans AbaNinja. */
+/** Facture en doute : pour un essai, tout effacer ; pour une vraie commande, jamais une autre à la main (il y en aurait deux). */
 export function saleCheckHint(isTest: boolean): string {
-  return isTest ? SALE_ERASE_HINT : "Si la facture n’y est pas, faites-la à la main dans AbaNinja.";
+  return isTest ? SALE_ERASE_HINT : "N’en faites pas une autre à la main. Une demi-heure plus tard, ouvrez la commande dans l’app et touchez « Débloquer » : l’app regarde dans AbaNinja et dit quoi faire.";
 }
 
 /** Bon en doute : même règle. */
 export function noteCheckHint(isTest: boolean): string {
-  return isTest ? NOTE_ERASE_HINT : "S’il n’y est pas, faites le bon et la facture à la main dans AbaNinja.";
+  return isTest ? NOTE_ERASE_HINT : "S’il y est, supprimez-le. Puis, une demi-heure plus tard, ouvrez la commande dans l’app et touchez « Débloquer » pour le refaire.";
 }
 
 /** Pièce d'un pro refusée : le client pro fictif gardé par l'app a peut-être été supprimé à la main dans AbaNinja. */

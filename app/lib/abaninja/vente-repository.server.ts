@@ -1,6 +1,7 @@
 import { Prisma, type AbaNinjaSale } from "@prisma/client";
 import prisma from "../../db.server";
 import { failure, success, toError, type Result } from "../core/result";
+import { DIRECT_INVOICE_NOTE_STATE } from "./vente-doute";
 
 /**
  * Ventes passées dans AbaNinja : une ligne par commande. La ligne est prise AVANT tout appel à AbaNinja
@@ -10,6 +11,7 @@ import { failure, success, toError, type Result } from "../core/result";
  */
 
 export type { AbaNinjaSale };
+export { DIRECT_INVOICE_NOTE_STATE };
 
 export interface SaleClaim {
   readonly shop: string;
@@ -34,7 +36,7 @@ export type InvoiceUpdate =
   | { readonly state: "creee"; readonly invoiceUuid: string; readonly invoiceNumber: string | null }
   | { readonly state: "incertaine" | "refusee"; readonly errorCode: string };
 
-async function guarded<T>(task: () => Promise<T>): Promise<Result<T, Error>> {
+export async function guarded<T>(task: () => Promise<T>): Promise<Result<T, Error>> {
   try {
     return success(await task());
   } catch (thrown) {
@@ -66,9 +68,6 @@ export function claimSale(input: SaleClaim): Promise<Result<{ readonly sale: Aba
     }
   });
 }
-
-/** État du « bon » d'une vente facturée directement, sans bon de livraison (facture payée d'un particulier). */
-export const DIRECT_INVOICE_NOTE_STATE = "sans_bon";
 
 /**
  * Facture directe : prend la ligne de la commande et réserve sa facture d'un coup, ou reprend une ligne dont la

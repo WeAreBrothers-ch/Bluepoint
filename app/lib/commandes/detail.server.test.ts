@@ -30,7 +30,7 @@ const { loadOrderPage } = await import("./detail.server");
 const ADMIN = {} as AdminApiContext;
 const SHOP = "test.myshopify.com";
 const NOW = new Date("2026-11-19T11:05:30Z");
-const TOO_LATE = { text: frenchTypography("Facture faite avant les bons de livraison : pas de bon pour cette commande."), tone: "info", canCreate: false };
+const TOO_LATE = { text: frenchTypography("Facture faite avant les bons de livraison : pas de bon pour cette commande."), tone: "info", button: null };
 const DELIVERED = { status: "SUCCESS", displayStatus: "FULFILLED", createdAt: "2026-11-18T09:00:00Z" };
 
 function testOrder(overrides: Partial<OrderDetailNode> = {}): OrderDetailNode {
@@ -61,7 +61,7 @@ beforeEach(() => {
 
 describe("fiche commande : le bouton du bon de livraison", () => {
   it("commande d'essai ni facturée ni livrée : le bouton est proposé", async () => {
-    expect(await saleNoteOf(testOrder())).toMatchObject({ canCreate: true });
+    expect(await saleNoteOf(testOrder())).toMatchObject({ button: { intent: "bon-creer" } });
   });
 
   it("copie de facture déjà dans l'app : pas de bouton, et la raison", async () => {
@@ -100,5 +100,24 @@ describe("fiche commande : la facture payée d'un particulier dans AbaNinja", ()
     const page = await pageOf(paidPrivate());
     expect(page.privateInvoice).toMatchObject({ tone: "success", canAct: false });
     expect(page.saleNote).toBeNull();
+  });
+});
+
+describe("fiche commande d'un pro annulée", () => {
+  async function problemOf(row: unknown) {
+    deps.findSale.mockResolvedValue(success(row));
+    deps.runAdminGraphql.mockResolvedValue(success({ order: testOrder({ tags: [], cancelledAt: "2026-11-19T10:00:00Z" }) }));
+    return (await loadOrderPage(ADMIN, SHOP, "1042", NOW)).problem;
+  }
+
+  it("rappelle la facture ou le bon resté dans AbaNinja", async () => {
+    expect(await problemOf({ ...SALE, isTest: false, invoiceState: "creee", invoiceNumber: "R02300" })).toContain("R02300");
+    expect(await problemOf({ ...SALE, isTest: false, reference: "BP-CMD-1042" })).toContain("BP-CMD-1042");
+  });
+
+  it("bon annulé, refusé ou commande sans pièce : rien de plus", async () => {
+    for (const row of [null, { ...SALE, isTest: false, noteState: "annule" }, { ...SALE, isTest: false, noteState: "refuse" }]) {
+      expect(await problemOf(row)).toBe("Cette commande a été annulée : rien à livrer.");
+    }
   });
 });

@@ -11,8 +11,8 @@ import { OrderSummary } from "../components/commandes/OrderSummary";
 import { AbaNinjaLine } from "../components/commandes/AbaNinjaLine";
 import { handlePrivateInvoiceAction, isPrivateInvoiceIntent } from "../lib/abaninja/prive-facture-action.server";
 import { PRIVATE_INVOICE_BUTTON, PRIVATE_INVOICE_INTENT, type PrivateInvoiceActionResult } from "../lib/abaninja/prive-facture-view";
-import { handleSaleNoteAction, isSaleNoteIntent } from "../lib/abaninja/vente-bon-action.server";
-import { SALE_NOTE_INTENT, type SaleNoteActionResult } from "../lib/abaninja/vente-bon-view";
+import { handleSaleNoteAction } from "../lib/abaninja/vente-bon-action.server";
+import { isSaleNoteIntent, type SaleNoteActionResult } from "../lib/abaninja/vente-bon-boutons";
 import { handleAgendaAction } from "../lib/agenda/actions.server";
 import type { AgendaActionResult } from "../lib/agenda/action-result";
 import { isOrderChangeIntent, type OrderChangeResult } from "../lib/commandes/change";
@@ -36,8 +36,8 @@ export const action = async ({ request }: ActionFunctionArgs): Promise<PageActio
   const { admin, session } = await authenticate.admin(request);
   const form = await request.formData();
   const intent = form.get("intent");
-  // « Créer le bon de livraison » et « Faire la facture AbaNinja », « Modifier les vins » et « Annuler la commande » ; le reste vient des boutons de l'agenda.
-  if (isSaleNoteIntent(intent)) return handleSaleNoteAction(admin, session.shop, form);
+  // « Créer le bon de livraison », « Débloquer », « Inscrire le paiement » et « Faire la facture AbaNinja », « Modifier les vins » et « Annuler la commande » ; le reste vient des boutons de l'agenda.
+  if (isSaleNoteIntent(intent)) return handleSaleNoteAction(admin, session.shop, intent, form);
   if (isPrivateInvoiceIntent(intent)) return handlePrivateInvoiceAction(admin, session.shop, form);
   return isOrderChangeIntent(intent) ? handleOrderChangeWithSale(admin, session.shop, form) : handleAgendaAction(admin, session.shop, form);
 };
@@ -66,7 +66,7 @@ export default function CommandePage() {
               text={data.saleNote.text}
               tone={data.saleNote.tone}
               orderId={detail.task.orderId}
-              action={data.saleNote.canCreate ? { intent: SALE_NOTE_INTENT, label: "Créer le bon de livraison" } : null}
+              action={data.saleNote.button}
             />
           )}
           {data.privateInvoice === null ? null : (

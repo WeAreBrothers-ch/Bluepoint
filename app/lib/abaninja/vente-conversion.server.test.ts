@@ -14,6 +14,7 @@ const deps = vi.hoisted(() => ({
   markDeliveryNoteSent: vi.fn(),
   updateDeliveryNote: vi.fn(),
   convertDeliveryNoteToInvoice: vi.fn(),
+  getDeliveryNote: vi.fn(),
   findQrBankAccount: vi.fn(),
   updateInvoice: vi.fn(),
   recordPayment: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock("./delivery-notes.server", () => ({
   markDeliveryNoteSent: deps.markDeliveryNoteSent,
   updateDeliveryNote: deps.updateDeliveryNote,
   convertDeliveryNoteToInvoice: deps.convertDeliveryNoteToInvoice,
+  getDeliveryNote: deps.getDeliveryNote,
 }));
 vi.mock("./bank-accounts.server", () => ({ findQrBankAccount: deps.findQrBankAccount }));
 vi.mock("./invoice-update.server", () => ({ updateInvoice: deps.updateInvoice }));
@@ -117,5 +119,17 @@ describe("reprendre une facture déjà née du bon (PDF manqué la première foi
     expect(result.ok).toBe(true);
     expect(deps.convertDeliveryNoteToInvoice).not.toHaveBeenCalled();
     expect(calls).toEqual(["facture", "apercu"]);
+  });
+});
+
+describe("vraie commande d'un pro : le client du bon est relu avant la facture", () => {
+  it("changé dans AbaNinja, ou bon illisible : rien n'est réservé, réécrit ni transformé", async () => {
+    const changed = success({ uuid: NOTE, status: "draft", reference: REF, number: "1900", companyUuid: "99999999-9999-4999-8999-999999999999" });
+    for (const read of [changed, failure(new AbaNinjaError("indisponible"))]) {
+      deps.getDeliveryNote.mockResolvedValue(read);
+      expect(await convertSaleNote(testConfig(), request(null, { ...SALE, isTest: false }))).toMatchObject({ ok: false, error: { outcome: "refusee" } });
+    }
+    expect(deps.claimConversion).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
   });
 });

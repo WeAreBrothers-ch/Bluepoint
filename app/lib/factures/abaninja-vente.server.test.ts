@@ -179,3 +179,37 @@ describe("facture d'une commande d'essai née de son bon de livraison", () => {
     expect(created.invoices).toEqual([]);
   });
 });
+
+describe("vraie commande d'un pro", () => {
+  const REAL: AbaNinjaSale = { ...SALE, isTest: false, reference: "BP-CMD-1042" };
+  const PAID_ON = "2026-11-18" as IsoDate;
+
+  function paidContext(gateway: string, tags: readonly string[]) {
+    const transactions = [{ kind: "SALE", status: "SUCCESS", processedAt: "2026-11-18T09:00:00Z", gateway }];
+    return { ...CONTEXT, source: { ...CONTEXT.source, contact: { ...contact, tags, transactions } } };
+  }
+
+  async function sentPayment(gateway: string, tags: readonly string[] = []) {
+    deps.convertSaleNote.mockClear();
+    await ensureAbaNinjaSaleInvoice(REAL, paidContext(gateway, tags), { paidOn: PAID_ON, gateway });
+    return deps.convertSaleNote.mock.calls[0]?.[1];
+  }
+
+  it("virement ou moyen inconnu avant la livraison : facture payée, aucun paiement inscrit", async () => {
+    for (const tags of [[], ["paiement-virement"]]) {
+      expect(await sentPayment("manual", tags)).toMatchObject({ payment: null, isPaid: true, invoice: { terms: "Payée" } });
+    }
+  });
+
+  it("moyen connu : inscrit sous son vrai nom", async () => {
+    expect(await sentPayment("manual", ["paiement-twint"])).toMatchObject({ payment: { paymentType: "TWINT", amountChf: 1551 } });
+    expect(await sentPayment("shopify_payments")).toMatchObject({ payment: { paymentType: "DEBIT_CREDIT_CARD" } });
+  });
+
+  it("bon en train de se faire : attendre, jamais « à la main »", async () => {
+    const fresh = { ...REAL, noteState: "en_cours", createdAt: new Date("2026-11-20T14:59:57Z") };
+    const result = await ensureAbaNinjaSaleInvoice(fresh, CONTEXT, null);
+    expect(result).toMatchObject({ ok: false, error: { details: [expect.stringContaining("Attendez une minute")] } });
+    expect(deps.convertSaleNote).not.toHaveBeenCalled();
+  });
+});

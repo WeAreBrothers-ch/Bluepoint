@@ -4,8 +4,9 @@ import { readAbaNinjaConfig, type AbaNinjaConfig } from "../abaninja/config.serv
 import { todayInZurich } from "../abaninja/invoice-status";
 import { getInvoice } from "../abaninja/invoices.server";
 import { plannedDeliveryDate, saleNoteBody } from "../abaninja/vente-bon-plan";
-import { convertSaleNote, resumeSaleInvoice, type SaleConversionRequest } from "../abaninja/vente-conversion.server";
-import { RETRY_HINT, saleCheckHint } from "../abaninja/vente-errors";
+import { proPaymentMeans } from "../abaninja/pro-paiement-regles";
+import { convertSaleNote, resumeSaleInvoice, type SaleConversionRequest, type SalePayment } from "../abaninja/vente-conversion.server";
+import { noteCheckHint, RETRY_HINT, saleCheckHint } from "../abaninja/vente-errors";
 import { STALE_MS } from "../abaninja/vente-essai-resume";
 import { paymentTypeOf } from "../abaninja/vente-paiement";
 import { saleInvoiceBody } from "../abaninja/vente-plan";
@@ -42,7 +43,10 @@ function blockedBy(sale: AbaNinjaSale, now: Date): InvoiceError | null {
   }
   if (sale.noteState === "cree") return null;
   if (sale.noteState === "annule") return new InvoiceError("abaninja_echec", ["Le bon de livraison de cette commande est annulé dans AbaNinja : pas de facture."]);
-  return new InvoiceError("abaninja_incertain", [`Le bon de livraison est à vérifier dans AbaNinja (référence ${sale.reference}) : la facture attend.`, saleCheckHint(sale.isTest)]);
+  if (sale.noteState === "en_cours" && now.getTime() - sale.createdAt.getTime() < STALE_MS) {
+    return new InvoiceError("abaninja_incertain", ["Le bon de livraison est en train de se faire. Attendez une minute, puis touchez « Faire la facture »."]);
+  }
+  return new InvoiceError("abaninja_incertain", [`Le bon de livraison est à vérifier dans AbaNinja (référence ${sale.reference}) : la facture attend.`, noteCheckHint(sale.isTest)]);
 }
 
 /**
@@ -66,16 +70,26 @@ interface RequestParts {
   readonly datedFromAbaNinja: boolean;
 }
 
-function requestOf({ sale, lines, ctx, paid, datedFromAbaNinja }: RequestParts): Result<SaleConversionRequest, InvoiceError> {
+/**
+ * Le paiement à inscrire sur la facture. Pour un pro, seulement s'il est sûr : un virement, ou un moyen que Shopify
+ * ne connaît pas, compterait deux fois avec le relevé bancaire (la fiche commande dit alors quoi faire).
+ */
+function paymentOf({ sale, lines, ctx }: RequestParts, paid: SalePaid): SalePayment | null {
+  const means = sale.isTest ? ({ kind: "a_inscrire", type: paymentTypeOf(paid.gateway) } as const) : proPaymentMeans(ctx.source.contact);
+  if (means.kind !== "a_inscrire") return null;
+  return { amountChf: lines.totalCents / 100, paymentDate: paid.paidOn, paymentType: means.type, info: `Payée dans Shopify (${paid.gateway})` };
+}
+
+function requestOf(parts: RequestParts): Result<SaleConversionRequest, InvoiceError> {
+  const { sale, lines, ctx, paid, datedFromAbaNinja } = parts;
   const noteDate = todayInZurich(sale.createdAt);
   const meta = { reference: sale.reference, orderName: sale.orderName, isTest: sale.isTest };
   const note = saleNoteBody(lines, { ...meta, noteDate, deliveryDate: plannedDeliveryDate(ctx.deliveryDate, noteDate) });
   const invoice = saleInvoiceBody(lines, { ...meta, deliveryDate: ctx.deliveryDate });
   if (!note.ok) return failure(new InvoiceError("abaninja_echec", [note.error.message]));
   if (!invoice.ok) return failure(new InvoiceError("abaninja_echec", [invoice.error.message]));
-  if (paid === null) return success({ sale, note: note.value, invoice: invoice.value, payment: null, datedFromAbaNinja });
-  const payment = { amountChf: lines.totalCents / 100, paymentDate: paid.paidOn, paymentType: paymentTypeOf(paid.gateway), info: `Payée dans Shopify (${paid.gateway})` };
-  return success({ sale, note: note.value, invoice: { ...invoice.value, terms: "Payée", dueDate: lines.issueDate }, payment, datedFromAbaNinja });
+  if (paid === null) return success({ sale, note: note.value, invoice: invoice.value, payment: null, isPaid: false, datedFromAbaNinja });
+  return success({ sale, note: note.value, invoice: { ...invoice.value, terms: "Payée", dueDate: lines.issueDate }, payment: paymentOf(parts, paid), isPaid: true, datedFromAbaNinja });
 }
 
 export async function ensureAbaNinjaSaleInvoice(sale: AbaNinjaSale, ctx: AbaNinjaSaleContext, paid: SalePaid | null): Promise<Result<EnsuredInvoice, InvoiceError>> {

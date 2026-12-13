@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { frenchTypography } from "./trial-typography";
 import { tooLateForNote } from "./vente-bon-plan";
-import { saleNoteActionResult, saleNoteView, type SaleNoteView } from "./vente-bon-view";
+import { CHECK_PAYMENT, CREATE_NOTE, RECORD_PAYMENT, saleNoteActionResult, UNLOCK } from "./vente-bon-boutons";
+import { saleNoteView, type SaleNoteOrder, type SaleNoteView } from "./vente-bon-view";
 import type { AbaNinjaSale } from "./vente-repository.server";
 
 const NOW = new Date("2026-11-19T11:05:30Z");
@@ -35,12 +36,12 @@ function sale(changes: Partial<AbaNinjaSale> = {}): AbaNinjaSale {
 
 const SALE_ERASE =
   "Pour recommencer : page « Connexion AbaNinja », bouton « Effacer les factures d’essai » (il efface aussi les bons), puis « Créer le bon de livraison » et « Faire la facture » sur la commande.";
-const TEST_ORDER = { isTest: true, isPro: false, tooLate: false };
-const REAL_ORDER = { isTest: false, isPro: false, tooLate: false };
+const TEST_ORDER = { isTest: true, isPro: false, tooLate: false, payment: null };
+const REAL_ORDER = { isTest: false, isPro: false, tooLate: false, payment: null };
 const TOO_LATE = view("Facture faite avant les bons de livraison : pas de bon pour cette commande.", "info");
 
 function view(text: string, tone: SaleNoteView["tone"], canCreate = false): SaleNoteView {
-  return { text: frenchTypography(text), tone, canCreate };
+  return { text: frenchTypography(text), tone, button: canCreate ? CREATE_NOTE : null };
 }
 
 describe("état du bon de livraison AbaNinja sur la fiche commande", () => {
@@ -57,11 +58,11 @@ describe("état du bon de livraison AbaNinja sur la fiche commande", () => {
   });
 
   it("commande d'essai déjà facturée ou livrée sans bon : pas de bouton, elle n'aura pas de bon", () => {
-    expect(saleNoteView(null, { isTest: true, isPro: false, tooLate: true }, NOW)).toEqual(TOO_LATE);
+    expect(saleNoteView(null, { isTest: true, isPro: false, tooLate: true, payment: null }, NOW)).toEqual(TOO_LATE);
   });
 
   it("bon refusé sur une commande facturée ou livrée depuis : pas de bouton non plus", () => {
-    expect(saleNoteView(sale({ noteState: "refuse" }), { isTest: true, isPro: false, tooLate: true }, NOW)).toEqual(TOO_LATE);
+    expect(saleNoteView(sale({ noteState: "refuse" }), { isTest: true, isPro: false, tooLate: true, payment: null }, NOW)).toEqual(TOO_LATE);
   });
 
   it("demande de vérifier un bon resté en cours ou au résultat incertain", () => {
@@ -79,7 +80,7 @@ describe("état du bon de livraison AbaNinja sur la fiche commande", () => {
     const retry = "Le bon de livraison n’a pas pu être fait et son client d’essai est resté dans AbaNinja. Touchez « Créer le bon de livraison » pour réessayer : l’app supprime d’abord ce client.";
     expect(saleNoteView(left, TEST_ORDER, NOW)).toEqual(view(retry, "critical", true));
     const tooLate = view(`Le bon de livraison n’a pas pu être fait et son client d’essai est resté dans AbaNinja. ${NOTE_ERASE}`, "critical");
-    expect(saleNoteView(left, { isTest: true, isPro: false, tooLate: true }, NOW)).toEqual(tooLate);
+    expect(saleNoteView(left, { isTest: true, isPro: false, tooLate: true, payment: null }, NOW)).toEqual(tooLate);
   });
 
   it("donne le numéro du bon fait, ou sa référence s'il n'a pas encore de numéro", () => {
@@ -146,11 +147,37 @@ describe("bon de livraison de la vraie commande d'un pro", () => {
   const now = new Date("2026-12-12T10:00:00Z");
 
   it("sans bon : le bouton est proposé ; un particulier n'a rien", () => {
-    expect(saleNoteView(null, { isTest: false, isPro: true, tooLate: false }, now)).toMatchObject({ canCreate: true });
-    expect(saleNoteView(null, { isTest: false, isPro: false, tooLate: false }, now)).toBeNull();
+    expect(saleNoteView(null, { isTest: false, isPro: true, tooLate: false, payment: null }, now)).toMatchObject({ button: CREATE_NOTE });
+    expect(saleNoteView(null, { isTest: false, isPro: false, tooLate: false, payment: null }, now)).toBeNull();
   });
 
   it("facturée par l'app : rappelle de la reporter dans AbaNinja, sans bouton", () => {
-    expect(saleNoteView(null, { isTest: false, isPro: true, tooLate: true }, now)).toMatchObject({ canCreate: false, text: expect.stringContaining("comptabilité") });
+    expect(saleNoteView(null, { isTest: false, isPro: true, tooLate: true, payment: null }, now)).toMatchObject({ button: null, text: expect.stringContaining("comptabilité") });
+  });
+});
+
+describe("vraie commande d'un pro : le doute et le paiement se règlent depuis la fiche", () => {
+  const LATER = new Date("2026-11-19T12:00:00Z");
+  const real = (changes: Partial<AbaNinjaSale>): AbaNinjaSale => sale({ isTest: false, reference: "BP-CMD-1042", noteState: "cree", ...changes });
+  const proOrder = (payment: SaleNoteOrder["payment"]): SaleNoteOrder => ({ isTest: false, isPro: true, tooLate: false, payment });
+
+  it("bon ou facture en doute : « Débloquer », une demi-heure plus tard seulement", () => {
+    for (const doubt of [{ noteState: "incertain" }, { noteState: "en_cours" }, { invoiceState: "incertaine" }, { invoiceState: "en_cours" }]) {
+      expect(saleNoteView(real(doubt), proOrder(null), LATER)).toMatchObject({ tone: "warning", button: UNLOCK });
+      expect(saleNoteView(real(doubt), proOrder(null), new Date("2026-11-19T11:10:00Z"))).toMatchObject({ tone: "warning", button: null });
+    }
+  });
+
+  it("essai en doute : jamais « Débloquer », il s'efface", () => {
+    expect(saleNoteView(sale({ noteState: "incertain" }), TEST_ORDER, LATER)).toMatchObject({ button: null });
+  });
+
+  it("payée sans paiement dans AbaNinja : jamais un simple bandeau vert", () => {
+    const made = real({ noteState: "converti", invoiceState: "creee", invoiceNumber: "R02300" });
+    expect(saleNoteView(made, proOrder({ kind: "a_inscrire", type: "TWINT" }), LATER)).toMatchObject({ tone: "warning", button: RECORD_PAYMENT });
+    expect(saleNoteView(made, proOrder({ kind: "virement" }), LATER)).toMatchObject({ text: expect.stringContaining("relevé bancaire"), button: CHECK_PAYMENT });
+    expect(saleNoteView(made, proOrder({ kind: "inconnu" }), LATER)).toMatchObject({ tone: "info", button: CHECK_PAYMENT });
+    expect(saleNoteView(made, proOrder(null), LATER)).toMatchObject({ tone: "success", button: null });
+    expect(saleNoteView({ ...made, paymentState: "inscrit" }, proOrder({ kind: "virement" }), LATER)).toMatchObject({ tone: "success", button: null });
   });
 });

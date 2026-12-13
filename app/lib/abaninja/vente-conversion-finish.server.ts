@@ -37,7 +37,10 @@ export interface SaleConversionRequest {
   /** Le bon aux vins actuels, avec sa date de livraison réelle. */
   readonly note: SaleNoteBody;
   readonly invoice: SaleInvoiceBody;
+  /** Paiement à inscrire ; null : à payer, ou payé sans que l'app doive l'inscrire (virement d'un pro). */
   readonly payment: SalePayment | null;
+  /** La commande est payée : jamais d'aperçu avec une QR-facture à payer. */
+  readonly isPaid: boolean;
   /** Reprise : la facture garde la date lue dans AbaNinja (faux : date du jour, AbaNinja la reçoit à nouveau). */
   readonly datedFromAbaNinja: boolean;
 }

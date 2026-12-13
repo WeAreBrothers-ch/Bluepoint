@@ -14,7 +14,8 @@ import { createProNote } from "./pro-bon.server";
 import { isProContact } from "./pro-plan";
 import { NOTE_TOO_LATE, planTestSaleNote, tooLateForNote, type SaleNotePlan } from "./vente-bon-plan";
 import { proTestClient } from "./vente-client-pro.server";
-import { loadSaleOrder, saleInputOf } from "./vente-bon-source.server";
+import { loadSaleOrder, saleInputOf, type SaleOrder } from "./vente-bon-source.server";
+import { cancelSaleNote } from "./vente-bon-suivi.server";
 import type { SaleNoteOutcome } from "./vente-bon-types";
 import { NOTE_ERASE_HINT, SHARED_CLIENT_HINT, unsavedChange } from "./vente-errors";
 import { claimSale, findSale, markNote, releaseRefusedSale, type LeftClient, type NoteUpdate } from "./vente-repository.server";
@@ -146,6 +147,23 @@ async function tooLate(orderId: OrderGid, source: OrderForInvoice): Promise<bool
   return tooLateForNote({ hasInvoice: invoice !== null, fulfillments: source.contact.fulfillments });
 }
 
+const CANCELLED = "Cette commande est annulée : pas de bon de livraison.";
+
+/** Commande annulée pendant que son bon se faisait : l'annulation ne l'a pas vu, il est annulé ici. */
+async function cancelledMeanwhile(admin: AdminApiContext, shop: string, orderId: OrderGid): Promise<SaleNoteOutcome | null> {
+  const again = await loadSaleOrder(admin, orderId);
+  if (!again.ok || (again.value.source.contact.cancelledAt ?? null) === null) return null;
+  const cancelled = await cancelSaleNote(shop, orderId);
+  return refused(cancelled.kind === "echec" ? `Cette commande est annulée, mais son bon est resté dans AbaNinja : ${cancelled.message}` : CANCELLED);
+}
+
+/** Le bon de la vraie commande d'un pro, sauf si elle est annulée, avant ou pendant. */
+async function proNote(admin: AdminApiContext, shop: string, orderId: OrderGid, order: SaleOrder, now: Date): Promise<SaleNoteOutcome> {
+  if ((order.source.contact.cancelledAt ?? null) !== null) return refused(CANCELLED);
+  const made = await createProNote(shop, orderId, order, now);
+  return made.kind === "cree" ? ((await cancelledMeanwhile(admin, shop, orderId)) ?? made) : made;
+}
+
 export async function createSaleNoteForOrder(
   admin: AdminApiContext,
   shop: string,
@@ -156,7 +174,7 @@ export async function createSaleNoteForOrder(
   if (earlier !== null) return earlier;
   const order = await loadSaleOrder(admin, orderId);
   if (!order.ok) return refused(order.error.message);
-  if (!order.value.isTest) return isProContact(order.value.source.contact) ? createProNote(shop, orderId, order.value, now) : { kind: "pas_concernee" };
+  if (!order.value.isTest) return isProContact(order.value.source.contact) ? proNote(admin, shop, orderId, order.value, now) : { kind: "pas_concernee" };
   if (await tooLate(orderId, order.value.source)) return refused(NOTE_TOO_LATE);
   const config = readAbaNinjaConfig();
   if (!config.ok) return refused(config.error.message);

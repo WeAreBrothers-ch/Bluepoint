@@ -8,7 +8,9 @@ import { interpretInvoiceStatus, todayInZurich, type InvoiceReadState } from "./
 import { updateInvoice } from "./invoice-update.server";
 import { getInvoice, markInvoiceSent, type InvoiceDetails } from "./invoices.server";
 import { downloadDraftInvoicePdf, downloadInvoicePdf } from "./pdf-download.server";
-import { incomplete, receiverOf, remember, settleSalePayment, type SaleConversionRequest, type SaleOutcome } from "./vente-conversion-finish.server";
+import { amountLeft } from "./pro-paiement-regles";
+import { RECEIVER_CHANGED, sameCompany } from "./pro-destinataire";
+import { incomplete, receiverOf, remember, settleSalePayment, type SaleConversionRequest, type SaleOutcome, type SalePayment } from "./vente-conversion-finish.server";
 import { RETRY_HINT, SaleInvoiceError } from "./vente-errors";
 import { markInvoice, type AbaNinjaSale } from "./vente-repository.server";
 
@@ -48,6 +50,7 @@ async function issued(config: AbaNinjaConfig, { sale, invoiceUuid, input }: Draf
   const before = await getInvoice(config, invoiceUuid, options);
   if (!before.ok) return incomplete(sale.reference, "numéro et état de la facture", before.error);
   if (sale.invoiceNumber !== null || !stillDraft(before.value)) return before;
+  if (!sameCompany(before.value.companyUuid, input.receiver)) return failure(new SaleInvoiceError("refusee", `Le client de la facture ${sale.reference} a été changé dans AbaNinja.`, [RECEIVER_CHANGED]));
   const updated = await updateInvoice(config, invoiceUuid, input, options);
   if (!updated.ok) return incomplete(sale.reference, "client, dates, conditions et compte de la QR-facture", updated.error);
   const sent = await markInvoiceSent(config, invoiceUuid, options);
@@ -58,8 +61,16 @@ async function issued(config: AbaNinjaConfig, { sale, invoiceUuid, input }: Draf
   return incomplete(sale.reference, "elle est restée en brouillon", sent.error);
 }
 
+/** Le paiement, ramené à ce qui reste dû si un acompte est déjà noté dans AbaNinja. */
+function remainingPayment(payment: SalePayment | null, read: InvoiceDetails, label: string): Result<SalePayment | null, SaleInvoiceError> {
+  if (payment === null) return success(null);
+  const amountChf = amountLeft({ state: stateOf(read), openAmount: read.openAmount }, payment.amountChf);
+  if (amountChf !== null) return success({ ...payment, amountChf });
+  return failure(new SaleInvoiceError("refusee", `La facture ${label} est déjà payée en partie dans AbaNinja, et l’app ne sait pas combien il reste.`, ["Inscrivez le reste à la main dans AbaNinja.", RETRY_HINT]));
+}
+
 export async function finishProInvoice(config: AbaNinjaConfig, request: SaleConversionRequest, invoiceUuid: string, options: CallOptions = {}): Promise<SaleOutcome> {
-  const { sale, payment } = request;
+  const { sale, isPaid } = request;
   const receiver = receiverOf(sale);
   if (receiver === null) return failure(new SaleInvoiceError("refusee", "Le bon de livraison n’est pas complet dans l’app : la facture attend.", [RETRY_HINT]));
   const bank = await findQrBankAccount(config, options);
@@ -71,9 +82,11 @@ export async function finishProInvoice(config: AbaNinjaConfig, request: SaleConv
   const label = number ?? sale.reference;
   // Noté avant le paiement : un nouvel essai ne modifie plus une facture sortie du brouillon.
   await remember(markInvoice(sale.orderId, { state: "creee", invoiceUuid, invoiceNumber: number }), "numéro non noté", sale.orderId);
-  const unpaid = await settleSalePayment(config, sale, payment, { uuid: invoiceUuid, label, alreadyPaid: stateOf(read.value) === "payee" }, options);
+  const payment = remainingPayment(request.payment, read.value, label);
+  if (!payment.ok) return payment;
+  const unpaid = await settleSalePayment(config, sale, payment.value, { uuid: invoiceUuid, label, alreadyPaid: stateOf(read.value) === "payee" }, options);
   if (unpaid !== null) return unpaid;
-  const pdf = await pdfOf(config, invoiceUuid, input, payment !== null, label, options);
+  const pdf = await pdfOf(config, invoiceUuid, input, isPaid, label, options);
   if (!pdf.ok) return pdf;
   logInfo("Facture d’un pro prête dans AbaNinja", { orderId: sale.orderId, reference: sale.reference, number });
   return success({ uuid: invoiceUuid, number, reference: sale.reference, pdf: pdf.value });

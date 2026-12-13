@@ -20,6 +20,7 @@ const deps = vi.hoisted(() => ({
   deleteCompany: vi.fn(),
   findInvoiceByOrder: vi.fn(),
   linkedReceiver: vi.fn(),
+  cancelSaleNote: vi.fn(),
 }));
 
 vi.mock("../core/logger.server", () => ({ logInfo: vi.fn(), logError: vi.fn() }));
@@ -37,6 +38,7 @@ vi.mock("./vente-repository.server", () => ({
 vi.mock("./addresses.server", () => ({ createAddress: deps.createAddress }));
 vi.mock("./delivery-notes.server", () => ({ createDeliveryNote: deps.createDeliveryNote, getDeliveryNote: deps.getDeliveryNote }));
 vi.mock("./invoice-cleanup.server", () => ({ deleteCompany: deps.deleteCompany }));
+vi.mock("./vente-bon-suivi.server", () => ({ cancelSaleNote: deps.cancelSaleNote }));
 vi.mock("./prive-client.server", () => ({ linkedReceiver: deps.linkedReceiver }));
 
 const { createSaleNoteForOrder } = await import("./vente-bon.server");
@@ -130,5 +132,25 @@ describe("bon de livraison de la vraie commande d'un pro", () => {
     expect(await ask()).toMatchObject({ kind: "cree" });
     expect(deps.deleteCompany).not.toHaveBeenCalled();
     expect(deps.createAddress).not.toHaveBeenCalled();
+  });
+});
+
+describe("commande d'un pro annulée", () => {
+  const orderRead = (cancelledAt: string | null) => {
+    const purchasingEntity = { __typename: "PurchasingCompany", company: { abaninja: { value: LINK } } };
+    return success({ order: COMMANDE_SHOPIFY, contact: { ...contact([], ["pro"]), purchasingEntity, cancelledAt } });
+  };
+
+  it("avant son bon : rien n'est créé", async () => {
+    deps.fetchOrderForInvoice.mockResolvedValue(orderRead("2026-11-19T11:00:00Z"));
+    expect(await ask()).toMatchObject({ kind: "refuse", message: expect.stringContaining("annulée") });
+    expect(deps.claimSale).not.toHaveBeenCalled();
+  });
+
+  it("pendant la création du bon : le bon est annulé dans la foulée", async () => {
+    deps.fetchOrderForInvoice.mockResolvedValueOnce(orderRead(null)).mockResolvedValue(orderRead("2026-11-19T11:05:31Z"));
+    deps.cancelSaleNote.mockResolvedValue({ kind: "fait" });
+    expect(await ask()).toMatchObject({ kind: "refuse" });
+    expect(deps.cancelSaleNote).toHaveBeenCalledWith(SHOP, ORDER);
   });
 });
